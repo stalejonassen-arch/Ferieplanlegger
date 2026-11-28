@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { frister, leggTilMnd, niva, preklusiv, epostHolder, punkt, lesTall, fraSkjema, tilSkjema, sorterSaker, aapenSak, type Kontrakt, type Sak, type Varsel } from "../src/lib/ns";
+import { frister, leggTilMnd, niva, preklusiv, epostHolder, punkt, lesTall, fraSkjema, tilSkjema, sorterSaker, aapenSak, delMelding, meldTekstFra, MELD_TYPER, SAKTYPER, type Kontrakt, type Sak, type Varsel } from "../src/lib/ns";
 
 const k: Kontrakt = { id: "k", standard: "8405", overtakelse: null, sluttfrist: null, varsel_dager: 5 };
 const sak = (id: string, nr: number, type: Sak["type"], oppdaget: string, status: Sak["status"] = "ny"): Sak => ({ id, nr, type, tittel: `Sak ${nr}`, oppdaget, status });
@@ -92,5 +92,30 @@ describe("kontraktsskjemaet", () => {
     expect(s.map((x) => x.nr)).toEqual([3, 1, 2]);
     expect(aapenSak({ status: "bestridt" })).toBe(true);
     expect(aapenSak({ status: "lukket" })).toBe(false);
+  });
+});
+
+describe("Meld hendelse", () => {
+  it("første linje blir tittel, resten beskrivelse", () => {
+    expect(delMelding("  Byggeleder ba oss flytte vinduet\r\nSto ikke på tegningen.\n")).toEqual({ tittel: "Byggeleder ba oss flytte vinduet", beskrivelse: "Sto ikke på tegningen." });
+    expect(delMelding("   ")).toEqual({ tittel: "", beskrivelse: "" });
+  });
+  it("lang første linje kuttes ved et mellomrom, og hele teksten blir beskrivelse", () => {
+    const lang = "Byggeleder Eva Lie ba oss i dag om å flytte alle vinduene i tredje etasje 30 cm mot nord fordi arkitekten har endret fasaden";
+    const r = delMelding(lang);
+    expect(r.tittel.length).toBeLessThanOrEqual(80);
+    expect(r.tittel.endsWith(" …")).toBe(true);
+    expect(lang.startsWith(r.tittel.slice(0, -2))).toBe(true);
+    expect(r.beskrivelse).toBe(lang);
+  });
+  it("teksten fylles inn fra avvik og dagbok", () => {
+    expect(meldTekstFra({ tittel: "Feil mål på tegning", beskrivelse: " Vindu V3 " })).toBe("Feil mål på tegning\nVindu V3");
+    expect(meldTekstFra({ tekst: "Montert vinduer", hindringer: "Venter på tegninger fra arkitekt" })).toBe("Venter på tegninger fra arkitekt");
+    expect(meldTekstFra({ tekst: " Montert vinduer ", hindringer: "" })).toBe("Montert vinduer");
+  });
+  it("snekkeren velger blant typene som oppstår på byggeplassen", () => {
+    expect(MELD_TYPER.every((t) => t in SAKTYPER)).toBe(true);
+    expect(MELD_TYPER).not.toContain("endring");
+    expect(MELD_TYPER).not.toContain("indeks");
   });
 });

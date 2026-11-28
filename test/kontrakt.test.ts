@@ -64,6 +64,17 @@ describe("ByggLogg Kontrakt i demoen", () => {
     await api.lagreNsVarsel({ id: vid, sak_id: "ns1", retning: "ut", type: "varsel", svar: "Mottatt", svar_tid: new Date().toISOString() });
   });
 
+  it("hendelse meldt fra et avvik får koblingen og bildet med seg", async () => {
+    const api = await innlogget("ola@demo.no");
+    const avvik = await api.lagreAvvik({ type: "avvik", tittel: "Feil mål på tegning", beskrivelse: "", prosjekt_id: "p4" });
+    const id = await api.lagreNsSak({ kontrakt_id: "kt1", type: "medvirkning", tittel: "Feil mål på tegning", avvik_id: avvik });
+    globalThis.URL.createObjectURL ??= () => "blob:test";
+    await api.lastOppBilde(new File(["x"], "a.jpg", { type: "image/jpeg" }), { prosjekt_id: "p4", sak_id: id });
+    const d = await api.hent();
+    expect(d.nsSaker!.find((s) => s.id === id)?.avvik_id).toBe(avvik);
+    expect(d.bilder.filter((b) => b.sak_id === id)).toHaveLength(1);
+  });
+
   it("status etter varsel følger samme regel som databasen", () => {
     expect(statusEtterVarsel("ny", "varsel")).toBe("varslet");
     expect(statusEtterVarsel("varslet", "krav")).toBe("krav");

@@ -1395,6 +1395,12 @@ describe("kontrakt", () => {
     await as(STALE, "update public.ns_varsler set svar = 'Tatt til etterretning', svar_tid = now() where id = $1", [v.id]);
     await expect(as(STALE, "delete from public.ns_varsler where id = $1 returning id", [v.id])).resolves.toHaveLength(0);
 
+    // Bilde fra «Meld hendelse» hører til saken; slettes saken, blir bildet liggende på prosjektet
+    const [b] = await as<any>(JIM, "insert into public.bilder (prosjekt_id, sak_id, sti) values ($1, $2, '1/p/meld.jpg') returning id, sak_id", [p.id, s2.id]);
+    expect(b.sak_id).toBe(s2.id);
+    await as(STALE, "delete from public.ns_saker where id = $1", [s2.id]);
+    expect((await as<any>(STALE, "select sak_id, prosjekt_id from public.bilder where id = $1", [b.id]))[0]).toEqual({ sak_id: null, prosjekt_id: p.id });
+
     // Andre bedrifter ser ingenting
     expect(await as("fremmed@example.no", "select * from public.ns_saker")).toHaveLength(0);
   });

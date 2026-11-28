@@ -90,6 +90,10 @@ create index ns_varsler_sak on public.ns_varsler (sak_id);
 alter table public.tillegg add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 alter table public.timer   add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 
+-- Bilder fra «Meld hendelse» hører til saken (og prosjektet). Slettes saken, blir bildet liggende på prosjektet.
+alter table public.bilder  add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
+create index if not exists bilder_sak on public.bilder (sak_id) where sak_id is not null;
+
 -- ---------------------------------------------------------------------------
 -- Vakter: riktig bedrift, prosjekt og løpenummer settes av databasen
 -- ---------------------------------------------------------------------------

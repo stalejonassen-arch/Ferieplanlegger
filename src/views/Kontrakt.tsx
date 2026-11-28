@@ -13,6 +13,8 @@ import {
 } from "../lib/ns";
 import type { Prosjekt } from "../lib/timer";
 import { usePlanlegger } from "./Plan";
+import { MeldHendelse } from "./MeldHendelse";
+import { Bilder } from "./Bilder";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 
@@ -39,6 +41,7 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
     <>
       <Kontraktskort k={k} endre={() => setEndre(true)} />
       <Fristliste k={k} />
+      <MeldHendelse prosjektId={p.id} />
       <Saker k={k} />
       {planlegger && <Kontraktsfrister k={k} />}
     </>
@@ -203,6 +206,10 @@ function Saker({ k }: { k: NsKontrakt }) {
                   {v.length > 0 && <div className="s">{v.length} varsel{v.length === 1 ? "" : "er"} · ansvarlig {navn(s.ansvarlig_id) || "ikke valgt"}</div>}
                 </div>
                 <div className="acts"><span className={`chip ${SAK_CHIP[s.status]}`}>{SAK_STATUS[s.status]}</span></div>
+                {s.beskrivelse && <p className="small full" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{s.beskrivelse}</p>}
+                {d.bilder.some((b) => b.sak_id === s.id) && (
+                  <div className="full"><Bilder bilder={d.bilder.filter((b) => b.sak_id === s.id)} til={{ prosjekt_id: s.prosjekt_id, sak_id: s.id }} /></div>
+                )}
               </div>
             );
           })}

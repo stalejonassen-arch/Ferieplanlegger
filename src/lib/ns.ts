@@ -232,3 +232,27 @@ export function fraSkjema(f: KontraktSkjema, prosjekt_id: string, id?: string): 
     epost_skriftlig: f.epost_skriftlig, bh_skjema: f.bh_skjema, sikkerhet: f.sikkerhet.trim(), notat: f.notat.trim(),
   } };
 }
+
+// ---------------------------------------------------------------------------
+// «Meld hendelse» (mobil): type, kort tekst, bilde
+// ---------------------------------------------------------------------------
+/** Typene snekkeren velger mellom på byggeplassen. Endringsordre, forsering, rigg og drift og indeks
+ *  registreres av leder eller prosjektleder fra Kontrakt-fanen. */
+export const MELD_TYPER: SakType[] = ["irregulaer", "medvirkning", "plunder_heft", "mengde", "annet"];
+
+/** Den korte teksten → tittel (første linje, maks 80 tegn) og beskrivelse (resten, eller hele teksten hvis tittelen ble kuttet) */
+export function delMelding(tekst: string): { tittel: string; beskrivelse: string } {
+  const t = tekst.replace(/\r\n?/g, "\n").trim();
+  if (!t) return { tittel: "", beskrivelse: "" };
+  const [forste = "", ...rest] = t.split("\n");
+  const linje = forste.trim();
+  if (linje.length <= 80) return { tittel: linje, beskrivelse: rest.join("\n").trim() };
+  const mellomrom = linje.lastIndexOf(" ", 77);
+  return { tittel: `${linje.slice(0, mellomrom > 40 ? mellomrom : 77).trimEnd()} …`, beskrivelse: t };
+}
+
+/** Teksten som fylles inn når hendelsen meldes fra et avvik eller en dagbokside */
+export function meldTekstFra(x: { tittel: string; beskrivelse?: string } | { tekst: string; hindringer?: string }): string {
+  if ("tittel" in x) return [x.tittel.trim(), (x.beskrivelse ?? "").trim()].filter(Boolean).join("\n");
+  return (x.hindringer ?? "").trim() || x.tekst.trim();
+}

@@ -29,6 +29,8 @@ import { Stjerne } from "./Favoritt";
 import { Befaringer } from "./Befaring";
 import { Snakk, useKi } from "./Ki";
 import { KontraktDel, presserendeFrister } from "./Kontrakt";
+import { MeldHendelse, useNsKontrakt } from "./MeldHendelse";
+import { meldTekstFra } from "../lib/ns";
 import { usePlanlegger } from "./Plan";
 
 type Del = "oversikt" | "kontrakt" | "befaring" | "plan" | "materiell" | "egenkontroll" | "hms" | "chat" | "historikk" | "dagbok" | "tillegg" | "bilder" | "dokumenter" | "avvik" | "reklamasjon" | "statistikk" | "okonomi" | "sluttdok";
@@ -104,7 +106,7 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
           </button>
         ))}
       </nav>
-      {del === "oversikt" && <Oversikt p={p} />}
+      {del === "oversikt" && <><MeldHendelse prosjektId={p.id} /><Oversikt p={p} /></>}
       {del === "kontrakt" && <KontraktDel p={p} />}
       {del === "befaring" && <Befaringer p={p} />}
       {del === "plan" && <ProsjektPlan p={p} />}
@@ -284,6 +286,7 @@ function DagbokDel({ p }: { p: Prosjekt }) {
   const [sender, setSender] = useState(false);
   const liste = d.dagbok.filter((x) => x.prosjekt_id === p.id);
   const navn = (id: string) => d.ansatte.find((a) => a.id === id)?.navn ?? "";
+  const nsKontrakt = useNsKontrakt(p.id);
   // KI: snakk inn dagen, få ferdig dagbok på norsk
   const ki = useKi();
   const [tale, setTale] = useState("");
@@ -356,6 +359,8 @@ function DagbokDel({ p }: { p: Prosjekt }) {
                 <div className="acts">
                   {(leder || x.ansatt_id === meg.id) && <button className="btn sm no" onClick={() => kjor(() => api.slettDagbok(x.id), "Slettet")}>Slett</button>}
                 </div>
+                {/* NS-kontrakt: en hindring eller et pålegg i dagboken kan meldes som sak */}
+                {nsKontrakt && <div className="full"><MeldHendelse liten prosjektId={p.id} fra={{ dagbok_id: x.id, tekst: meldTekstFra(x) }} /></div>}
                 {d.bilder.some((b) => b.dagbok_id === x.id) && (
                   <div className="full"><Bilder bilder={d.bilder.filter((b) => b.dagbok_id === x.id)} til={{ prosjekt_id: p.id, dagbok_id: x.id }} tittel="Bilder" /></div>
                 )}
