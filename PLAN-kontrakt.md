@@ -20,7 +20,7 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 - [x] 4. Modul «Kontrakt» i `moduler.ts`, av som standard (slås på per bedrift under Oppsett).
 - [x] 5. Kontrakt-fanen på prosjektet (PC): kontraktskort (registrer og rediger), fristliste fra fristmotoren, liste over saker.
 - [x] 6. «Meld hendelse» på mobil: fra prosjektet, og som knapp fra avvik og dagbok. Type, kort tekst, bilde. Tre trykk.
-- [ ] 7. Sak og varsel: sakside med historikk, varselutkast fylt ut fra saken (med punkthenvisning), PDF, «marker som sendt». Selve e-postsendingen venter på Ståle.
+- [ ] 7. Sak og varsel (sakside, historikk og «marker som sendt» ferdig – utkastmal og PDF venter på svar fra Ståle): sakside med historikk, varselutkast fylt ut fra saken (med punkthenvisning), PDF, «marker som sendt». Selve e-postsendingen venter på Ståle.
 - [ ] 8. Endringsregister: tillegg koblet til sak, med NS-status og sum. På NS-prosjekter godkjennes endringsordren av byggherrens representant, ikke kunden på skjermen.
 - [ ] 9. Fristvarsler: fristmotoren inn i `supabase/functions/paaminnelse` (push til prosjektleder, purring til daglig leder når fristen er passert). Skrives og testes, ikke deployes.
 - [ ] 10. Fristoversikt for daglig leder på tvers av prosjekter.
@@ -28,7 +28,8 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 
 ## Spørsmål til Ståle
 
-(ingen ennå)
+- **Ordlyd i varselutkastet til byggherren (steg 7).** Saksiden er klar, men utkastet fylles ikke ut av seg selv ennå – prosjektleder skriver teksten selv. Forslag til mal (fylles fra saken): «Vi viser til kontrakt [standard] for [prosjekt]. Den [dato oppdaget] ble vi kjent med følgende forhold: [tittel og beskrivelse]. Vi varsler med dette om forholdet etter NS [standard] [punkt], og tar forbehold om krav på fristforlengelse og vederlagsjustering. Krav med spesifikasjon ettersendes.» Er dette greit, eller vil du (eller advokaten) ha en annen ordlyd? Skal det være egne maler for krav og forbehold?
+- **PDF av varselet:** skal den ha firmalogo og brevhode som tilbudene, og hvem står som avsender (prosjektleder eller daglig leder)?
 
 ## Logg
 
@@ -37,3 +38,4 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 - 2026-11-26: Steg 4 ferdig. Modulen «Kontrakt (NS)» i `moduler.ts`, av som standard: slås på under Oppsett › Deler av appen, og lagres som «kontraktpaa» i samme kolonne (`moduler_av`), så ingen ny migrering trengs. På i demoen. Tester i `test/moduler.test.ts` og `database.test.ts`.
 - 2026-11-27: Steg 5 ferdig. Fanen «Kontrakt» på prosjektet (`src/views/Kontrakt.tsx`): kontraktskort med registrer/endre (leder sletter), fristliste fra fristmotoren med tall på fanen, saksliste, og delfrister i kontrakten (legg til, ferdig, slett). Fanen vises når modulen er på og prosjektet har kontrakt (eller for leder/prosjektleder). Kontraktssum og beløp vises bare for leder/prosjektleder. Skjemahjelpere med tester i `ns.ts`/`test/ns.test.ts`, tekster i en/pl/lt. Sjekket i demo på PC.
 - 2026-11-28: Steg 6 ferdig. «Meld hendelse» (`src/views/MeldHendelse.tsx`): på prosjektets Oversikt og Kontrakt-fanen, og som knapp på avvik og dagboksider (teksten fylles inn, og saken kobles til avviket/dagboken). Tre trykk: Meld hendelse → type (store knapper, fem typer fra byggeplassen) → Send, med kort tekst og bilde. Bilder får `sak_id` (lagt til i 0086, ikke kjørt mot databasen) og vises på saken. Hjelpere og tester i `ns.ts`, demo og database. Sjekket i demo på mobil.
+- 2026-11-29: Steg 7, første del. Saksiden (`src/views/NsSak.tsx`), åpnes fra saklisten og fristlisten: detaljer med punkthenvisning og fristene for saken, oppfølging (status, ansvarlig, beløp, dager), varsler (nytt utkast, endre/slette utkast, «marker som sendt» med mottaker og dato – låses etterpå, registrer svar), registrering av endringsordre/svar/innsigelse fra byggherren, og historikk. Hjelpere i `ns.ts` med tester i `test/nsSak.test.ts`, tekster i en/pl/lt. Sjekket i demo på PC og mobil. Ordlyden i varselutkastet og PDF venter på Ståle (se spørsmål).

@@ -256,3 +256,69 @@ export function meldTekstFra(x: { tittel: string; beskrivelse?: string } | { tek
   if ("tittel" in x) return [x.tittel.trim(), (x.beskrivelse ?? "").trim()].filter(Boolean).join("\n");
   return (x.hindringer ?? "").trim() || x.tekst.trim();
 }
+
+// ---------------------------------------------------------------------------
+// Saksiden: historikk, oppfølging og varsler («marker som sendt»)
+// ---------------------------------------------------------------------------
+export const VARSELTYPER: Record<VarselType, string> = {
+  varsel: "Varsel", krav: "Krav", svar: "Svar", innsigelse: "Innsigelse", forbehold: "Forbehold",
+};
+/** Det vi sender til byggherren */
+export const UT_TYPER: VarselType[] = ["varsel", "krav", "forbehold"];
+/** Det vi får fra byggherren (endringsordre/pålegg registreres som varsel inn) */
+export const INN_TYPER: VarselType[] = ["varsel", "svar", "innsigelse"];
+
+export type Hendelse = { tid: string; hva: string; detalj?: string; varsel_id?: string };
+
+/** Alt som har skjedd på saken, eldste først. Tekstene i varslene tas ikke med (de vises på varselet). */
+export function historikk(
+  s: Pick<NsSak, "id" | "oppdaget" | "meldt_av">,
+  varsler: Pick<NsVarsel, "id" | "sak_id" | "retning" | "type" | "sendt" | "sendt_til" | "lest" | "svar" | "svar_tid" | "opprettet" | "opprettet_av">[],
+  navn: (id: string | null) => string = () => "",
+): Hendelse[] {
+  const ut: Hendelse[] = [];
+  const av = (id: string | null) => (navn(id) ? ` av ${navn(id)}` : "");
+  ut.push({ tid: s.oppdaget, hva: `Meldt${av(s.meldt_av)}` });
+  for (const v of varsler.filter((x) => x.sak_id === s.id)) {
+    const type = VARSELTYPER[v.type];
+    if (v.retning === "ut") {
+      if (!v.sendt) ut.push({ tid: v.opprettet, hva: `Utkast: ${type.toLowerCase()}${av(v.opprettet_av)}`, varsel_id: v.id });
+      else ut.push({ tid: v.sendt, hva: `${type} sendt${v.sendt_til ? ` til ${v.sendt_til}` : ""}${av(v.opprettet_av)}`, varsel_id: v.id });
+      if (v.lest) ut.push({ tid: v.lest, hva: "Lest av byggherren", varsel_id: v.id });
+      if (v.svar_tid) ut.push({ tid: v.svar_tid, hva: "Svar fra byggherren", detalj: v.svar || undefined, varsel_id: v.id });
+    } else {
+      ut.push({ tid: v.sendt ?? v.opprettet, hva: `${type} fra byggherren registrert${av(v.opprettet_av)}`, varsel_id: v.id });
+      if (v.svar_tid) ut.push({ tid: v.svar_tid, hva: "Vi svarte", detalj: v.svar || undefined, varsel_id: v.id });
+    }
+  }
+  return ut.sort((a, b) => a.tid.localeCompare(b.tid));
+}
+
+/** Dato fra skjemaet → tidspunkt. I dag = nå, ellers midt på dagen (lokal tid). */
+export function tidFraDato(dato: string, idag: string, naa: Date = new Date()): string {
+  return dato === idag ? naa.toISOString() : new Date(`${dato}T12:00:00`).toISOString();
+}
+
+/** «Marker som sendt»: teksten, hvem/hvordan og dato må være med. Datoen kan ikke være fram i tid. */
+export function markerSendt(f: { tekst: string; sendt_til: string; dato: string }, idag: string, naa: Date = new Date()): { ok: { tekst: string; sendt_til: string; sendt: string } } | { feil: string } {
+  const tekst = f.tekst.trim(), til = f.sendt_til.trim();
+  if (!tekst) return { feil: "Skriv inn teksten slik den ble sendt." };
+  if (!til) return { feil: "Skriv hvem det ble sendt til, eller hvordan (f.eks. «Byggemøte 12. nov., referat pkt. 4»)." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dato)) return { feil: "Velg datoen det ble sendt." };
+  if (f.dato > idag) return { feil: "Datoen kan ikke være fram i tid." };
+  return { ok: { tekst, sendt_til: til, sendt: tidFraDato(f.dato, idag, naa) } };
+}
+
+/** Oppfølgingsfeltene på saken (leder og prosjektleder) */
+export type SakSkjema = { status: SakStatus; ansvarlig_id: string; belop: string; dager: string };
+export function tilSakSkjema(s: Pick<NsSak, "status" | "ansvarlig_id" | "belop" | "dager">): SakSkjema {
+  return { status: s.status, ansvarlig_id: s.ansvarlig_id ?? "", belop: s.belop == null ? "" : String(s.belop).replace(".", ","), dager: s.dager == null ? "" : String(s.dager) };
+}
+export function fraSakSkjema(f: SakSkjema): { ok: Pick<NsSak, "status" | "ansvarlig_id" | "belop" | "dager"> } | { feil: string } {
+  if (!(f.status in SAK_STATUS)) return { feil: "Velg status." };
+  const belop = lesTall(f.belop);
+  if (Number.isNaN(belop)) return { feil: "Beløpet må være et tall (kroner eks. mva)." };
+  const dager = lesTall(f.dager);
+  if (Number.isNaN(dager) || (dager != null && !Number.isInteger(dager))) return { feil: "Fristforlengelse må være et helt antall dager." };
+  return { ok: { status: f.status, ansvarlig_id: f.ansvarlig_id || null, belop, dager } };
+}

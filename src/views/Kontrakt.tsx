@@ -15,6 +15,7 @@ import type { Prosjekt } from "../lib/timer";
 import { usePlanlegger } from "./Plan";
 import { MeldHendelse } from "./MeldHendelse";
 import { Bilder } from "./Bilder";
+import { SakSide } from "./NsSak";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 
@@ -31,18 +32,21 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
   const planlegger = usePlanlegger();
   const k = (d.kontrakter ?? []).find((x) => x.prosjekt_id === p.id);
   const [endre, setEndre] = useState(false);
-  useEffect(() => setEndre(false), [p.id]);
+  const [sakId, setSakId] = useState<string | null>(null);
+  useEffect(() => { setEndre(false); setSakId(null); }, [p.id]);
+  const sak = k && sakId ? (d.nsSaker ?? []).find((s) => s.id === sakId && s.kontrakt_id === k.id) : undefined;
 
   if (!k || endre) {
     if (!planlegger) return <section className="panel"><p className="muted" style={{ margin: 0 }}>Prosjektet har ingen NS-kontrakt registrert. Leder eller prosjektleder legger den inn.</p></section>;
     return <KontraktSkjemaDel p={p} k={k} lukk={() => setEndre(false)} />;
   }
+  if (sak) return <SakSide k={k} s={sak} tilbake={() => setSakId(null)} />;
   return (
     <>
       <Kontraktskort k={k} endre={() => setEndre(true)} />
-      <Fristliste k={k} />
+      <Fristliste k={k} apne={setSakId} />
       <MeldHendelse prosjektId={p.id} />
-      <Saker k={k} />
+      <Saker k={k} apne={setSakId} />
       {planlegger && <Kontraktsfrister k={k} />}
     </>
   );
@@ -154,7 +158,7 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
 
 // ------------------------------------------------------------ Fristene fra fristmotoren
 
-function Fristliste({ k }: { k: NsKontrakt }) {
+function Fristliste({ k, apne }: { k: NsKontrakt; apne: (sakId: string) => void }) {
   const { d, idag } = useApp();
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
   const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag);
@@ -169,7 +173,10 @@ function Fristliste({ k }: { k: NsKontrakt }) {
                 <div className="t">{f.hva}</div>
                 <div className="s">{langDato(f.dato)}{f.preklusiv ? " · kravet kan gå tapt hvis fristen ikke holdes" : ""}{f.hvem === "daglig_leder" ? " · daglig leder er varslet" : ""}</div>
               </div>
-              <div className="acts">{NIVA_TEKST[f.niva] && <span className={`chip ${NIVA_CHIP[f.niva]}`}>{NIVA_TEKST[f.niva]}</span>}</div>
+              <div className="acts">
+                {NIVA_TEKST[f.niva] && <span className={`chip ${NIVA_CHIP[f.niva]}`}>{NIVA_TEKST[f.niva]}</span>}
+                {f.sak_id && <button className="btn sm" onClick={() => apne(f.sak_id!)}>Åpne saken</button>}
+              </div>
             </div>
           ))}
         </div>
@@ -180,7 +187,7 @@ function Fristliste({ k }: { k: NsKontrakt }) {
 
 // ------------------------------------------------------------ Sakene
 
-function Saker({ k }: { k: NsKontrakt }) {
+function Saker({ k, apne }: { k: NsKontrakt; apne: (sakId: string) => void }) {
   const { d } = useApp();
   const planlegger = usePlanlegger();
   const saker = sorterSaker((d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id));
@@ -205,7 +212,10 @@ function Saker({ k }: { k: NsKontrakt }) {
                   ) : null}
                   {v.length > 0 && <div className="s">{v.length} varsel{v.length === 1 ? "" : "er"} · ansvarlig {navn(s.ansvarlig_id) || "ikke valgt"}</div>}
                 </div>
-                <div className="acts"><span className={`chip ${SAK_CHIP[s.status]}`}>{SAK_STATUS[s.status]}</span></div>
+                <div className="acts">
+                  <span className={`chip ${SAK_CHIP[s.status]}`}>{SAK_STATUS[s.status]}</span>
+                  <button className="btn sm" onClick={() => apne(s.id)}>Åpne</button>
+                </div>
                 {s.beskrivelse && <p className="small full" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{s.beskrivelse}</p>}
                 {d.bilder.some((b) => b.sak_id === s.id) && (
                   <div className="full"><Bilder bilder={d.bilder.filter((b) => b.sak_id === s.id)} til={{ prosjekt_id: s.prosjekt_id, sak_id: s.id }} /></div>
