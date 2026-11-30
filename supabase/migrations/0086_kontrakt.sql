@@ -90,6 +90,48 @@ create index ns_varsler_sak on public.ns_varsler (sak_id);
 alter table public.tillegg add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 alter table public.timer   add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 
+-- Endringsregister: på NS-prosjekter godkjennes tillegget (endringsordren) av byggherrens representant,
+-- ikke av kunden på skjermen. Godkjenningen dokumenteres med hvor den står (EO-nr., e-post, møtereferat).
+alter table public.tillegg add column if not exists bh_ref text not null default '';
+
+create or replace function public.tillegg_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare ns boolean;
+begin
+  ns := exists (select 1 from public.kontrakter where prosjekt_id = new.prosjekt_id);
+  if new.sak_id is not null and not exists (select 1 from public.ns_saker where id = new.sak_id and prosjekt_id = new.prosjekt_id) then
+    raise exception 'Saken hører til et annet prosjekt.' using errcode = 'P0001';
+  end if;
+  if tg_op = 'INSERT' then
+    new.opprettet_av := public.mitt_ansatt_id();
+    new.bedrift_id := public.min_bedrift();
+    if not public.er_leder() and new.status not in ('utkast', 'signert') then new.status := 'utkast'; end if;
+  else
+    new.opprettet_av := old.opprettet_av; new.bedrift_id := old.bedrift_id;
+    if not public.er_leder() then
+      -- Prosjektleder kan koble et godkjent tillegg til en sak (endringsregisteret), men ikke endre noe annet
+      if old.status <> 'utkast' and not (public.er_planlegger() and (to_jsonb(new) - 'sak_id') = (to_jsonb(old) - 'sak_id')) then
+        raise exception 'Tilleggsarbeidet er signert og kan bare endres av leder.' using errcode = 'P0001';
+      end if;
+      if new.status not in ('utkast', 'signert') then new.status := old.status; end if;
+    end if;
+  end if;
+  if new.status = 'signert' and (tg_op = 'INSERT' or old.status <> 'signert') then
+    if ns then
+      if not public.er_planlegger() then
+        raise exception 'På NS-prosjekter registrerer leder eller prosjektleder godkjenningen fra byggherren.' using errcode = 'P0001';
+      end if;
+      if length(trim(new.signert_navn)) = 0 or length(trim(new.bh_ref)) = 0 then
+        raise exception 'Skriv hvem hos byggherren som godkjente, og hvor godkjenningen står.' using errcode = 'P0001';
+      end if;
+    elsif length(trim(new.signert_navn)) = 0 or length(new.signatur) < 100 then
+      raise exception 'Kunden må skrive navnet sitt og signere.' using errcode = 'P0001';
+    end if;
+    new.signert_tid := now();
+  end if;
+  return new;
+end $$;
+
 -- Bilder fra «Meld hendelse» hører til saken (og prosjektet). Slettes saken, blir bildet liggende på prosjektet.
 alter table public.bilder  add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 create index if not exists bilder_sak on public.bilder (sak_id) where sak_id is not null;

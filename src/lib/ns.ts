@@ -322,3 +322,70 @@ export function fraSakSkjema(f: SakSkjema): { ok: Pick<NsSak, "status" | "ansvar
   if (Number.isNaN(dager) || (dager != null && !Number.isInteger(dager))) return { feil: "Fristforlengelse må være et helt antall dager." };
   return { ok: { status: f.status, ansvarlig_id: f.ansvarlig_id || null, belop, dager } };
 }
+
+// ---------------------------------------------------------------------------
+// Endringsregister: tillegg koblet til saker, med NS-status og sum
+// ---------------------------------------------------------------------------
+/** Tillegget slik endringsregisteret trenger det (samme felt som i `hms.ts`) */
+export type RegTillegg = {
+  id: string; prosjekt_id: string; tittel: string; pris: number | null; timer: number | null;
+  status: "utkast" | "signert" | "avvist" | "fakturert"; sak_id?: string | null;
+  signert_navn: string; signert_tid: string | null; bh_ref?: string;
+};
+export type RegisterRad<T extends RegTillegg = RegTillegg> = {
+  sak: NsSak;
+  tillegg: T[];
+  /** Kravet på saken (beløp eks. mva), null hvis ikke satt */
+  krav: number | null;
+  /** Tillegg byggherren har godkjent (signert eller fakturert) */
+  godkjent: number;
+  fakturert: number;
+  /** Tillegg som ikke er godkjent ennå */
+  venter: number;
+};
+export type Endringsregister<T extends RegTillegg = RegTillegg> = {
+  rader: RegisterRad<T>[];
+  /** Tillegg på prosjektet som ikke er koblet til en sak */
+  ukoblet: T[];
+  sum: { krav: number; godkjent: number; fakturert: number; venter: number; dager: number };
+};
+
+const pris = (t: RegTillegg) => t.pris ?? 0;
+const godkjentT = (t: RegTillegg) => t.status === "signert" || t.status === "fakturert";
+
+/** Endringsregisteret for en kontrakt: én rad per sak (sortert på nr.), med tilleggene som hører til.
+ *  Krav og dager fra avviste saker telles ikke med i summen. Avviste tillegg telles ikke. */
+export function endringsregister<T extends RegTillegg>(k: Pick<NsKontrakt, "id" | "prosjekt_id">, saker: NsSak[], tillegg: T[]): Endringsregister<T> {
+  const mine = saker.filter((s) => s.kontrakt_id === k.id).sort((a, b) => a.nr - b.nr);
+  const ider = new Set(mine.map((s) => s.id));
+  const paProsjekt = tillegg.filter((t) => t.prosjekt_id === k.prosjekt_id);
+  const sum = { krav: 0, godkjent: 0, fakturert: 0, venter: 0, dager: 0 };
+  const rader = mine.map((s) => {
+    const tl = paProsjekt.filter((t) => t.sak_id === s.id);
+    const telles = tl.filter((t) => t.status !== "avvist");
+    const rad: RegisterRad<T> = {
+      sak: s, tillegg: tl, krav: s.belop,
+      godkjent: telles.filter(godkjentT).reduce((n, t) => n + pris(t), 0),
+      fakturert: telles.filter((t) => t.status === "fakturert").reduce((n, t) => n + pris(t), 0),
+      venter: telles.filter((t) => t.status === "utkast").reduce((n, t) => n + pris(t), 0),
+    };
+    if (s.status !== "avvist") { sum.krav += s.belop ?? 0; sum.dager += s.dager ?? 0; }
+    sum.godkjent += rad.godkjent; sum.fakturert += rad.fakturert; sum.venter += rad.venter;
+    return rad;
+  });
+  const ukoblet = paProsjekt.filter((t) => !t.sak_id || !ider.has(t.sak_id));
+  return { rader, ukoblet, sum };
+}
+
+/** Teksten på tillegget på et NS-prosjekt (godkjennes av byggherrens representant, ikke kunden) */
+export const NS_TILLEGG_STATUS: Record<RegTillegg["status"], string> = {
+  utkast: "Ikke godkjent", signert: "Godkjent av byggherren", avvist: "Avvist", fakturert: "Fakturert",
+};
+
+/** «Godkjent av byggherren»: navn på representanten og hvor godkjenningen står (EO-nr., e-post, møtereferat) */
+export function bhGodkjenning(f: { navn: string; ref: string }): { ok: { signert_navn: string; bh_ref: string } } | { feil: string } {
+  const navn = f.navn.trim(), ref = f.ref.trim();
+  if (!navn) return { feil: "Skriv hvem hos byggherren som godkjente." };
+  if (!ref) return { feil: "Skriv hvor godkjenningen står, f.eks. «Endringsordre nr. 2» eller «Byggemøte 19. nov., referat pkt. 4»." };
+  return { ok: { signert_navn: navn, bh_ref: ref } };
+}

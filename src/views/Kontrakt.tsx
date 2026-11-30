@@ -16,6 +16,7 @@ import { usePlanlegger } from "./Plan";
 import { MeldHendelse } from "./MeldHendelse";
 import { Bilder } from "./Bilder";
 import { SakSide } from "./NsSak";
+import { Endringsregister } from "./Endringsregister";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 
@@ -47,6 +48,7 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
       <Fristliste k={k} apne={setSakId} />
       <MeldHendelse prosjektId={p.id} />
       <Saker k={k} apne={setSakId} />
+      {planlegger && <Endringsregister k={k} apne={setSakId} />}
       {planlegger && <Kontraktsfrister k={k} />}
     </>
   );

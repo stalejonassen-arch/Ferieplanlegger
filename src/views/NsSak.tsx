@@ -14,6 +14,7 @@ import {
 } from "../lib/ns";
 import { usePlanlegger } from "./Plan";
 import { Bilder } from "./Bilder";
+import { SakTillegg } from "./Endringsregister";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 const klokke = (iso: string) => new Date(iso).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
@@ -60,6 +61,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
       </section>
       {planlegger && <Oppfolging key={`${s.status}|${s.ansvarlig_id}|${s.belop}|${s.dager}`} s={s} />}
       {planlegger && <Varsler k={k} s={s} varsler={varsler} />}
+      {planlegger && <SakTillegg k={k} sakId={s.id} />}
       <section className="panel">
         <h2 style={{ margin: 0 }}>Historikk</h2>
         <div className="list">

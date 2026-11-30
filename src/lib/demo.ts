@@ -129,11 +129,14 @@ function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker"
   return { kontrakter, kontraktFrister, nsSaker, nsVarsler };
 }
 
-/** Tilleggsarbeidet som hører til endringsordre 1 i kontraktsdemoen */
+/** Tilleggsarbeidet i kontraktsdemoen: endringsordre 1 (godkjent av byggherren) og ekstra lekting på sak 1 (ikke godkjent ennå) */
 function demoKontraktTillegg(): Data["tillegg"] {
   const t = new Date(Date.now() - 27 * 864e5).toISOString();
   return [{ id: "tl-eo1", prosjekt_id: "p4", opprettet_av: "butikk2", tittel: "EO 1: Brannklassifisert kledning nordvegg", beskrivelse: "Bytte fra standard kledning til brannklasse B-s1,d0 på nordveggen.",
-    timer: 96, materiell: "Brannimpregnert kledning, ca. 210 m²", pris: 148000, status: "signert", signert_navn: "Eva Lie", signatur: "", signert_tid: t, opprettet: t, sak_id: "ns3" }];
+    timer: 96, materiell: "Brannimpregnert kledning, ca. 210 m²", pris: 148000, status: "signert", signert_navn: "Eva Lie", signatur: "", signert_tid: t, opprettet: t, sak_id: "ns3",
+    bh_ref: "Endringsordre nr. 1, krav godkjent på byggemøte" },
+  { id: "tl-ns1", prosjekt_id: "p4", opprettet_av: "butikk2", tittel: "Dobbel lekting på gavlveggen", beskrivelse: "Byggeleder ba om dobbel lekting. Ikke med i beskrivelsen.",
+    timer: 22, materiell: "Lekter 36x48, ca. 160 lm", pris: 24500, status: "utkast", signert_navn: "", signatur: "", signert_tid: null, opprettet: new Date(Date.now() - 2 * 864e5).toISOString(), sak_id: "ns1" }];
 }
 
 /** Arbeidsplan og materialliste for demoen, rundt uka som går (m = mandag denne uka) */
@@ -449,10 +452,19 @@ export function demoApi(): Api {
     async slettDagbok(id) { d.dagbok = d.dagbok.filter((y) => y.id !== id); endret(); },
     async lagreTillegg(x) {
       const m = meg(); if (!m) throw new Error("Du har ikke tilgang til å gjøre dette.");
-      if (x.status === "signert" && (!x.signert_navn?.trim() || (x.signatur ?? "").length < 100)) throw new Error("Kunden må skrive navnet sitt og signere.");
       const g = x.id ? d.tillegg.find((y) => y.id === x.id) : undefined;
+      // Samme regler som tillegg_vakt i 0086_kontrakt.sql: på NS-prosjekter godkjenner byggherren, ikke kunden på skjermen
+      const sakId = x.sak_id !== undefined ? x.sak_id : g?.sak_id;
+      if (sakId && !(d.nsSaker ?? []).some((s) => s.id === sakId && s.prosjekt_id === x.prosjekt_id)) throw new Error("Saken hører til et annet prosjekt.");
+      if (x.status === "signert" && g?.status !== "signert") {
+        if ((d.kontrakter ?? []).some((k) => k.prosjekt_id === x.prosjekt_id)) {
+          if (!planlegger()) throw new Error("På NS-prosjekter registrerer leder eller prosjektleder godkjenningen fra byggherren.");
+          if (!(x.signert_navn ?? g?.signert_navn ?? "").trim() || !(x.bh_ref ?? g?.bh_ref ?? "").trim()) throw new Error("Skriv hvem hos byggherren som godkjente, og hvor godkjenningen står.");
+        } else if (!x.signert_navn?.trim() || (x.signatur ?? "").length < 100) throw new Error("Kunden må skrive navnet sitt og signere.");
+      }
       if (g) {
-        if (!leder() && g.status !== "utkast") throw new Error("Tilleggsarbeidet er signert og kan bare endres av leder.");
+        const bareSak = Object.keys(x).every((n) => n === "sak_id" || (x as Record<string, unknown>)[n] === (g as unknown as Record<string, unknown>)[n]);
+        if (!leder() && g.status !== "utkast" && !(planlegger() && bareSak)) throw new Error("Tilleggsarbeidet er signert og kan bare endres av leder.");
         Object.assign(g, x, x.status === "signert" && g.status !== "signert" ? { signert_tid: new Date().toISOString() } : {}); endret(); return g.id;
       }
       const ny = { id: nyId(), beskrivelse: "", timer: null, materiell: "", pris: null, status: "utkast", signert_navn: "", signatur: "", signert_tid: null, opprettet: new Date().toISOString(), ...x, opprettet_av: m.id } as Data["tillegg"][number];

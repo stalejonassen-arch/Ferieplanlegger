@@ -1404,4 +1404,40 @@ describe("kontrakt", () => {
     // Andre bedrifter ser ingenting
     expect(await as("fremmed@example.no", "select * from public.ns_saker")).toHaveLength(0);
   });
+
+  it("endringsregister: tillegg på NS-prosjekt godkjennes av byggherren med henvisning, ikke av kunden på skjermen", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Balkonger sameie') returning id");
+    const [annet] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Bad Hansen') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard, bh_navn) values ($1, '8405', 'Eva Lie') returning id", [p.id]);
+    const [s] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'endring', 'EO 1: nye rekkverk') returning id", [k.id, p.id]);
+    const sig = "data:image/png;base64," + "x".repeat(120);
+
+    // Tillegget kan bare kobles til en sak på samme prosjekt
+    await expect(as(JIM, "insert into public.tillegg (prosjekt_id, tittel, sak_id) values ($1, 'Feil prosjekt', $2)", [annet.id, s.id])).rejects.toThrow(/annet prosjekt/);
+    const [t] = await as<any>(JIM, "insert into public.tillegg (prosjekt_id, tittel, pris, sak_id) values ($1, 'Rekkverk i glass', 86000, $2) returning id, status", [p.id, s.id]);
+    expect(t.status).toBe("utkast");
+
+    // Kundesignatur på skjermen holder ikke på NS-prosjekt, og snekkeren kan ikke registrere godkjenningen
+    await expect(as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Kari', signatur = $2 where id = $1", [t.id, sig])).rejects.toThrow(/leder eller prosjektleder/);
+    await expect(as(STALE, "update public.tillegg set status = 'signert', signert_navn = 'Eva Lie', signatur = $2 where id = $1", [t.id, sig])).rejects.toThrow(/hvor godkjenningen står/);
+    const [g] = await as<any>(STALE, "update public.tillegg set status = 'signert', signert_navn = 'Eva Lie', bh_ref = 'Endringsordre nr. 1' where id = $1 returning status, signert_tid", [t.id]);
+    expect(g.status).toBe("signert");
+    expect(g.signert_tid).toBeTruthy();
+
+    // Prosjektleder kan koble et godkjent tillegg til en annen sak, men ikke endre beløpet
+    const [s2] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'endring', 'EO 2') returning id", [k.id, p.id]);
+    await as(STALE, "update public.ansatte set prosjektleder = true where epost = $1", [JIM]);
+    try {
+      await as(JIM, "update public.tillegg set sak_id = $2 where id = $1", [t.id, s2.id]);
+      expect((await as<any>(JIM, "select sak_id from public.tillegg where id = $1", [t.id]))[0].sak_id).toBe(s2.id);
+      await expect(as(JIM, "update public.tillegg set pris = 1 where id = $1", [t.id])).rejects.toThrow(/bare endres av leder/);
+    } finally {
+      await as(STALE, "update public.ansatte set prosjektleder = false where epost = $1", [JIM]);
+    }
+
+    // Uten kontrakt gjelder kundesignaturen som før
+    const [t2] = await as<any>(JIM, "insert into public.tillegg (prosjekt_id, tittel) values ($1, 'Ekstra stikkontakt') returning id", [annet.id]);
+    await expect(as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Hansen', bh_ref = 'muntlig' where id = $1", [t2.id])).rejects.toThrow(/Kunden må/);
+    await as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Hansen', signatur = $2 where id = $1", [t2.id, sig]);
+  });
 });
