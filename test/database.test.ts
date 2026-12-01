@@ -1440,4 +1440,9 @@ describe("kontrakt", () => {
     await expect(as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Hansen', bh_ref = 'muntlig' where id = $1", [t2.id])).rejects.toThrow(/Kunden må/);
     await as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Hansen', signatur = $2 where id = $1", [t2.id, sig]);
   });
+
+  it("fristvarslene startes bare av databasen, ikke av innloggede brukere", async () => {
+    await expect(as(STALE, "select public.frist_varsle()")).rejects.toThrow(/permission denied/);
+    await db.query("select public.frist_varsle()"); // kjører uten feil (sender bare kl. 07 norsk tid)
+  });
 });

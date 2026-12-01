@@ -251,3 +251,31 @@ begin
     alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler;
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Fristvarsler: hver morgen kl. 07 (norsk tid) regner paaminnelse (?jobb=frister) ut fristene med samme
+-- fristmotor som appen, og sender push til prosjektleder (snart, i dag, passert) og purring til daglig leder
+-- (passert). Hvert varsel logges i push_logg, så det går aldri ut to ganger.
+-- ---------------------------------------------------------------------------
+create or replace function public.frist_varsle() returns void
+language plpgsql security definer set search_path = public as $$
+declare naa timestamp := now() at time zone 'Europe/Oslo';
+begin
+  if not exists (select 1 from pg_namespace where nspname = 'net') then return; end if;
+  if extract(hour from naa) <> 7 then return; end if;
+  perform net.http_post(
+    url := 'https://xsetojjfpxyatmeozrzh.supabase.co/functions/v1/paaminnelse?jobb=frister',
+    body := '{}'::jsonb,
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  );
+end $$;
+revoke all on function public.frist_varsle() from public, anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    if exists (select 1 from cron.job where jobname = 'frist-varsel') then perform cron.unschedule('frist-varsel'); end if;
+    -- 5 UTC = 07 sommertid, 6 UTC = 07 vintertid; funksjonen sjekker selv klokka i Norge
+    perform cron.schedule('frist-varsel', '0 5,6 * * *', 'select public.frist_varsle()');
+  end if;
+end $$;

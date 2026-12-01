@@ -1,8 +1,15 @@
-// Påminnelse om hovedferie. Kjøres av pg_cron 1. mars, 1. april og 1. mai.
+// Påminnelser. To jobber i samme funksjon:
+//  * ?jobb=frister – ByggLogg Kontrakt: push om NS-frister (snart, i dag, passert) til prosjektleder, og purring
+//    til daglig leder når fristen er passert. Kjøres av pg_cron hver morgen (0086_kontrakt.sql). Reglene ligger i
+//    src/lib/fristvarsel.ts (samme fristmotor som appen). ?jobb=frister&test=1 viser hva som ville blitt sendt,
+//    uten å sende eller logge noe.
+//  * ellers – påminnelse om hovedferie. Kjøres av pg_cron 1. mars, 1. april og 1. mai.
 // Sender e-post til ansatte som ennå ikke har søkt om 3 uker sommerferie (1. juni–30. september),
 // og en oversikt til leder. Logges per måned, så den sender aldri mer enn én gang per runde.
 // Publiseres uten JWT-sjekk. Trenger RESEND_API_KEY (og VARSEL_FRA, APP_URL).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+import { fristTekst, fristvarsler, kontraktPaa, type Fristpush } from "../../../src/lib/fristvarsel.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const APP_URL = Deno.env.get("APP_URL") ?? "";
@@ -64,7 +71,67 @@ function tekst(sprak: string | null, fornavn: string, dager: number, y: number) 
   }
 }
 
+// ---------------------------------------------------------------------------
+// ByggLogg Kontrakt: fristvarsler
+// ---------------------------------------------------------------------------
+async function fristJobb(test: boolean): Promise<Response> {
+  const idag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" });
+  // Bare bedrifter som har slått på Kontrakt-modulen
+  const { data: bedrifter } = await sb.from("bedrifter").select("id, moduler_av");
+  const paa = new Set((bedrifter ?? []).filter((b) => kontraktPaa(b.moduler_av)).map((b) => b.id as number));
+  if (!paa.size) return Response.json({ idag, sendt: 0, grunn: "Kontrakt-modulen er ikke slått på" });
+  const { data: kontrakter, error } = await sb.from("kontrakter").select("*").in("bedrift_id", [...paa]);
+  if (error) return Response.json({ idag, sendt: 0, grunn: "tabellene for Kontrakt finnes ikke (migrering 0086 er ikke kjørt)" });
+  if (!kontrakter?.length) return Response.json({ idag, sendt: 0 });
+  const kid = kontrakter.map((k) => k.id), pid = kontrakter.map((k) => k.prosjekt_id);
+  const [saker, kfrister, prosjekter, ansatte] = await Promise.all([
+    sb.from("ns_saker").select("*").in("kontrakt_id", kid),
+    sb.from("kontrakt_frister").select("*").in("kontrakt_id", kid),
+    sb.from("prosjekter").select("id, navn, aktiv").in("id", pid),
+    sb.from("ansatte").select("id, navn, rolle, aktiv, sprak, bedrift_id").eq("aktiv", true),
+  ]);
+  const sid = (saker.data ?? []).map((s) => s.id);
+  const varsler = sid.length ? (await sb.from("ns_varsler").select("*").in("sak_id", sid)).data ?? [] : [];
+  const liste = fristvarsler({
+    kontrakter: kontrakter.map((k) => ({ ...k, varsel_dager: Number(k.varsel_dager) })),
+    saker: saker.data ?? [], varsler, kfrister: kfrister.data ?? [], ansatte: ansatte.data ?? [], prosjekter: prosjekter.data ?? [],
+  }, idag);
+  const navn = (id: string) => (ansatte.data ?? []).find((a) => a.id === id);
+  if (test) return Response.json({ idag, test: true, varsler: liste.map((v) => ({ til: navn(v.ansatt_id)?.navn, logg: v.logg, ...fristTekst(v, "nb") })) });
+
+  const { data: n } = await sb.from("push_noekler").select("offentlig, privat").eq("id", 1).maybeSingle();
+  if (!n) return new Response("mangler nøkler", { status: 500 });
+  webpush.setVapidDetails("mailto:stale.jonassen@austnes.no", n.offentlig, n.privat);
+  let sendt = 0, hoppetOver = 0;
+  for (const v of liste) {
+    // Logges før sending: samme frist og trinn går aldri ut to ganger til samme person
+    const { error: finnes } = await sb.from("push_logg").insert(v.logg);
+    if (finnes) { hoppetOver++; continue; }
+    sendt += await pushTil(v, navn(v.ansatt_id)?.sprak ?? null);
+  }
+  return Response.json({ idag, sendt, hoppetOver, totalt: liste.length });
+}
+
+/** Sender varselet til alle enhetene til mottakeren. Abonnementer som ikke finnes lenger fjernes. */
+async function pushTil(v: Fristpush, sprak: string | null): Promise<number> {
+  const { data: abo } = await sb.from("push_abonnement").select("endpoint, p256dh, auth").eq("ansatt_id", v.ansatt_id);
+  const innhold = JSON.stringify(fristTekst(v, sprak));
+  let n = 0;
+  for (const s of abo ?? []) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, innhold, { TTL: 60 * 60 * 24, urgency: "high" });
+      n++;
+    } catch (e) {
+      const status = (e as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) await sb.from("push_abonnement").delete().eq("endpoint", s.endpoint);
+    }
+  }
+  return n;
+}
+
 Deno.serve(async (req) => {
+  const sp = new URL(req.url).searchParams;
+  if (sp.get("jobb") === "frister") return fristJobb(sp.get("test") === "1");
   const naa = new Date();
   const y = naa.getUTCFullYear(), mnd = naa.getUTCMonth() + 1;
   const tvungen = new URL(req.url).searchParams.get("test") === "1"; // bare til leder, for testing
