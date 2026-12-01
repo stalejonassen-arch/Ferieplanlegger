@@ -94,3 +94,24 @@ describe("Fristvarsler", () => {
     expect(m).toContain("paaminnelse?jobb=frister");
   });
 });
+
+describe("Fristoversikt for daglig leder", () => {
+  const kt = (id: string, prosjekt_id: string) => k({ id, prosjekt_id });
+  const prosj = [{ id: "p1", navn: "Blomstergata 3", aktiv: true }, { id: "p2", navn: "Amfi Moa", aktiv: true }, { id: "p3", navn: "Ferdig jobb", aktiv: false }];
+  const x = {
+    kontrakter: [kt("k1", "p1"), kt("k2", "p2"), kt("k3", "p3")],
+    saker: [sak({ oppdaget: "2026-11-20T10:00:00Z" }), sak({ id: "s2", kontrakt_id: "k2", prosjekt_id: "p2", oppdaget: "2026-11-29T10:00:00Z" }),
+      sak({ id: "s3", kontrakt_id: "k3", prosjekt_id: "p3", oppdaget: "2026-11-01T10:00:00Z" })],
+    varsler: [], prosjekter: prosj,
+    kfrister: [{ id: "f", kontrakt_id: "k2", type: "delfrist" as const, tittel: "Fasade nord", dato: "2026-12-10", dagmulkt: true, ferdig: false }],
+  };
+  it("samler frister fra alle aktive prosjekter, passert først", async () => {
+    const { fristoversikt } = await import("../src/lib/ns");
+    const l = fristoversikt(x, idag);
+    expect(l.map((f) => [f.prosjekt, f.niva])).toEqual([["Blomstergata 3", "over"], ["Amfi Moa", "snart"]]);
+    // Med 14 dager kommer delfristen 10.12 med; avsluttede prosjekter er aldri med
+    const alle = fristoversikt(x, idag, 14);
+    expect(alle.map((f) => f.hva)).toContain("Fasade nord (dagmulkt)");
+    expect(alle.some((f) => f.prosjekt_id === "p3")).toBe(false);
+  });
+});

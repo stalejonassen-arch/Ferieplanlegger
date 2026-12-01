@@ -389,3 +389,26 @@ export function bhGodkjenning(f: { navn: string; ref: string }): { ok: { signert
   if (!ref) return { feil: "Skriv hvor godkjenningen står, f.eks. «Endringsordre nr. 2» eller «Byggemøte 19. nov., referat pkt. 4»." };
   return { ok: { signert_navn: navn, bh_ref: ref } };
 }
+
+// ---------------------------------------------------------------------------
+// Fristoversikt for daglig leder: alle NS-prosjekter samlet
+// ---------------------------------------------------------------------------
+export type OversiktFrist = Frist & { prosjekt_id: string; prosjekt: string; kontrakt_id: string };
+
+/** Frister på tvers av prosjektene, mest presserende først. Med `dager` tas også frister som kommer innen så mange dager med.
+ *  Avsluttede prosjekter tas ikke med. */
+export function fristoversikt(
+  x: { kontrakter: (Kontrakt & { prosjekt_id: string })[]; saker: (Sak & { kontrakt_id: string })[]; varsler: Varsel[]; kfrister: (KFrist & { kontrakt_id: string })[];
+    prosjekter: { id: string; navn: string; aktiv: boolean }[] },
+  idag: string, dager = 0,
+): OversiktFrist[] {
+  const ut: OversiktFrist[] = [];
+  for (const k of x.kontrakter) {
+    const p = x.prosjekter.find((y) => y.id === k.prosjekt_id);
+    if (!p || !p.aktiv) continue;
+    const fs = frister(k, x.saker.filter((s) => s.kontrakt_id === k.id), x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag);
+    for (const f of fs) if (f.niva !== "ok" || f.dato <= leggTil(idag, dager)) ut.push({ ...f, prosjekt_id: p.id, prosjekt: p.navn, kontrakt_id: k.id });
+  }
+  const rang: Record<Niva, number> = { over: 0, idag: 1, snart: 2, ok: 3 };
+  return ut.sort((a, b) => rang[a.niva] - rang[b.niva] || a.dato.localeCompare(b.dato) || a.prosjekt.localeCompare(b.prosjekt, "nb"));
+}
