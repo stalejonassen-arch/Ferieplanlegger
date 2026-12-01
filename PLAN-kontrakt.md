@@ -24,12 +24,15 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 - [x] 8. Endringsregister: tillegg koblet til sak, med NS-status og sum. På NS-prosjekter godkjennes endringsordren av byggherrens representant, ikke kunden på skjermen.
 - [x] 9. Fristvarsler: fristmotoren inn i `supabase/functions/paaminnelse` (push til prosjektleder, purring til daglig leder når fristen er passert). Skrives og testes, ikke deployes.
 - [x] 10. Fristoversikt for daglig leder på tvers av prosjekter.
-- [ ] 11. Gjennomgang i demo-modus, skjermbilder fra mobil og PC, og en oppsummering til Ståle med det som må godkjennes før drift.
+- [x] 11. Gjennomgang i demo-modus, skjermbilder fra mobil og PC, og en oppsummering til Ståle med det som må godkjennes før drift.
 
 ## Spørsmål til Ståle
 
 - **Ordlyd i varselutkastet til byggherren (steg 7).** Saksiden er klar, men utkastet fylles ikke ut av seg selv ennå – prosjektleder skriver teksten selv. Forslag til mal (fylles fra saken): «Vi viser til kontrakt [standard] for [prosjekt]. Den [dato oppdaget] ble vi kjent med følgende forhold: [tittel og beskrivelse]. Vi varsler med dette om forholdet etter NS [standard] [punkt], og tar forbehold om krav på fristforlengelse og vederlagsjustering. Krav med spesifikasjon ettersendes.» Er dette greit, eller vil du (eller advokaten) ha en annen ordlyd? Skal det være egne maler for krav og forbehold?
 - **PDF av varselet:** skal den ha firmalogo og brevhode som tilbudene, og hvem står som avsender (prosjektleder eller daglig leder)?
+
+- **«Meld hendelse» på mobil (fra gjennomgangen, steg 11):** kortet ligger under alle modulknappene på Oversikt, så snekkeren må rulle. Skal det flyttes over modulknappene på NS-prosjekter?
+- **«Ikke godkjent» på tillegg som venter på byggherren** kan leses som «avvist». Vil du heller ha «Venter på godkjenning»?
 
 ## Logg
 
@@ -42,3 +45,4 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 - 2026-11-30: Steg 8 ferdig. Endringsregister på Kontrakt-fanen (`src/views/Endringsregister.tsx`, leder/prosjektleder): én rad per sak med tilleggene som hører til, NS-status og sum (krevd, godkjent, fakturert, ikke godkjent, dager), og tillegg uten sak som kan kobles. Tillegg-fanen på NS-prosjekter: velg sak, og «Godkjent av byggherren» (navn + hvor godkjenningen står) i stedet for «Kunden signerer». Saksiden viser tilleggene på saken. Regelen ligger i ny `tillegg_vakt` og kolonnen `bh_ref` i 0086 (ikke kjørt mot databasen), samme regel i demoen. Tester i `test/endringsregister.test.ts` og `database.test.ts`, tekster i en/pl/lt. Sjekket i demo på PC og mobil.
 - 2026-12-01: Steg 9 ferdig. Reglene for fristvarsler i `src/lib/fristvarsel.ts` (bruker fristmotoren i `ns.ts`): «snart» og «i dag» går som push til ansvarlig på saken (ellers den som registrerte kontrakten, ellers leder); passert frist går også som purring til daglig leder, på nytt hver 7. dag. Hvert varsel logges i `push_logg`, så ingenting sendes to ganger. Jobben ligger i `supabase/functions/paaminnelse` (`?jobb=frister`, `&test=1` viser bare hva som ville blitt sendt), og pg_cron kaller den kl. 07 hver dag (lagt til i 0086, ikke kjørt). Sender bare for bedrifter med Kontrakt-modulen på. Funksjonen importerer `src/lib/fristvarsel.ts` direkte (`allowImportingTsExtensions` i tsconfig); sjekket med `deno check`. Ikke deployet. Tester i `test/fristvarsel.test.ts` og `database.test.ts`.
 - 2026-12-01: Steg 10 ferdig. «Frister på NS-prosjektene» øverst under Butikk/prosjektleder (`src/views/Fristoversikt.tsx`, leder og prosjektleder, når modulen er på og det finnes kontrakter): passerte, i dag og snart på tvers av aktive prosjekter, med valg for de neste 14 dagene og «Åpne» rett til Kontrakt-fanen. Passerte frister teller med i tallet på fanen. Hjelper `fristoversikt` i `ns.ts` med tester, tekster i en/pl/lt (også fristtekstene fra fristmotoren). Sjekket i demo på PC og mobil.
+- 2026-12-01: Steg 11 ferdig. Gjennomgang i demo på mobil (snekker melder hendelse) og PC (daglig leder varsler byggherren og ser fristene flytte seg), uten feil i konsollen. Skjermbilder og oppsummering av hva som må godkjennes før drift i `docs/kontrakt-pilot/` (`OPPSUMMERING.md`). To små funn lagt under spørsmål. Steg 7 står åpent til Ståle har svart om utkastmal og PDF.
