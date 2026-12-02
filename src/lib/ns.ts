@@ -309,6 +309,81 @@ export function markerSendt(f: { tekst: string; sendt_til: string; dato: string 
   return { ok: { tekst, sendt_til: til, sendt: tidFraDato(f.dato, idag, naa) } };
 }
 
+// ---------------------------------------------------------------------------
+// Utkast til varsel, krav og forbehold (fylles ut fra saken, prosjektleder retter før sending)
+// Varselmalen er godkjent av Ståle 2. des. 2026. Malene for krav og forbehold er forslag i samme stil.
+// ---------------------------------------------------------------------------
+export type UtkastGrunnlag = {
+  standard: Standard; prosjekt: string;
+  /** Datoen saken ble oppdaget, ferdig skrevet («12. november 2026») */
+  oppdaget: string;
+  tittel: string; beskrivelse?: string;
+  type: SakType;
+  belop?: number | null; dager?: number | null;
+  /** Når forholdet ble varslet, ferdig skrevet – brukes i kravet */
+  varslet?: string | null;
+};
+
+const utenPunktum = (t: string) => t.trim().replace(/[.!?:]+$/, "");
+const kroner = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
+
+/** Første linje: hvilken kontrakt det gjelder */
+const kontraktLinje = (g: UtkastGrunnlag) => `Vi viser til kontrakt NS ${g.standard} for ${g.prosjekt.trim()}.`;
+/** Forholdet: dato, tittel og beskrivelse */
+const forholdet = (g: UtkastGrunnlag) =>
+  [`Den ${g.oppdaget} ble vi kjent med følgende forhold: ${utenPunktum(g.tittel)}.`, (g.beskrivelse ?? "").trim()].filter(Boolean).join("\n");
+
+/** Ferdig utfylt utkast for det vi sender til byggherren. Punktet er med bare når det er kontrollert i regeltabellen. */
+export function varselUtkast(type: VarselType, g: UtkastGrunnlag): string {
+  const pkt = punkt(g.standard, g.type);
+  const ns = `NS ${g.standard}${pkt ? ` ${pkt}` : ""}`;
+  if (type === "krav") {
+    const linjer = [
+      g.belop != null ? `- vederlagsjustering på ${kroner(g.belop)} eks. mva` : "- vederlagsjustering på kr [beløp] eks. mva",
+      g.dager != null ? `- fristforlengelse på ${g.dager} ${g.dager === 1 ? "dag" : "dager"}` : "- fristforlengelse på [antall] dager",
+    ];
+    const vist = g.varslet ? `Vi viser til vårt varsel av ${g.varslet} om følgende forhold: ${utenPunktum(g.tittel)}.` : forholdet(g);
+    return [
+      kontraktLinje(g),
+      vist,
+      `Med dette fremmer vi krav etter ${ns}:\n${linjer.join("\n")}`,
+      "Spesifikasjon og grunnlag for kravet følger vedlagt.",
+    ].join("\n\n");
+  }
+  if (type === "forbehold") {
+    return [
+      kontraktLinje(g),
+      forholdet(g),
+      "Konsekvensene av forholdet er ikke avklart ennå. Vi tar med dette forbehold om krav på fristforlengelse og vederlagsjustering. Eventuelle krav med spesifikasjon ettersendes.",
+    ].join("\n\n");
+  }
+  // Varsel (godkjent mal)
+  return [
+    kontraktLinje(g),
+    forholdet(g),
+    `Vi varsler med dette om forholdet etter ${ns}, og tar forbehold om krav på fristforlengelse og vederlagsjustering. Krav med spesifikasjon ettersendes.`,
+  ].join("\n\n");
+}
+
+const MANEDER = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];
+/** Dato i brevet: «2026-11-29» → «29. november 2026» */
+export function brevDato(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return `${d}. ${MANEDER[m! - 1]} ${y}`;
+}
+
+/** Overskriften i brevet: «Varsel etter NS 8405 pkt. 32.1» */
+export function brevOverskrift(type: VarselType, standard: Standard, saktype: SakType): string {
+  const pkt = punkt(standard, saktype);
+  const hva = type === "krav" ? "Krav" : type === "forbehold" ? "Forbehold" : "Varsel";
+  return `${hva} etter NS ${standard}${pkt ? ` ${pkt}` : ""}`;
+}
+
+/** Filnavn for PDF-en: «Varsel sak 3 - Blomstergata 3 - 2026-12-02.pdf» */
+export function brevFilnavn(type: VarselType, nr: number, prosjekt: string, dato: string): string {
+  return `${VARSELTYPER[type]} sak ${nr} - ${prosjekt} - ${dato}.pdf`.replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ");
+}
+
 /** Oppfølgingsfeltene på saken (leder og prosjektleder) */
 export type SakSkjema = { status: SakStatus; ansvarlig_id: string; belop: string; dager: string };
 export function tilSakSkjema(s: Pick<NsSak, "status" | "ansvarlig_id" | "belop" | "dager">): SakSkjema {
@@ -379,7 +454,7 @@ export function endringsregister<T extends RegTillegg>(k: Pick<NsKontrakt, "id" 
 
 /** Teksten på tillegget på et NS-prosjekt (godkjennes av byggherrens representant, ikke kunden) */
 export const NS_TILLEGG_STATUS: Record<RegTillegg["status"], string> = {
-  utkast: "Ikke godkjent", signert: "Godkjent av byggherren", avvist: "Avvist", fakturert: "Fakturert",
+  utkast: "Venter på godkjenning", signert: "Godkjent av byggherren", avvist: "Avvist", fakturert: "Fakturert",
 };
 
 /** «Godkjent av byggherren»: navn på representanten og hvor godkjenningen står (EO-nr., e-post, møtereferat) */

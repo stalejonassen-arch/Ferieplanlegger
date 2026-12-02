@@ -1,6 +1,7 @@
 // ByggLogg Kontrakt: siden for én NS-sak.
 // Historikk (meldt, varsler sendt og mottatt, svar), oppfølging (status, ansvarlig, beløp, dager) og varslene på saken.
 // «Marker som sendt» låser varselet: et sendt varsel kan ikke endres eller slettes (bevis), bare få svar.
+// Nytt varsel, krav eller forbehold fylles ut fra saken (malene i ns.ts), og kan lastes ned som PDF-brev med firmalogo.
 // Selve e-postsendingen fra appen venter på Ståle. Appen avgjør ingen juridiske spørsmål.
 import { useState } from "react";
 import { useApp } from "../App";
@@ -9,15 +10,29 @@ import { kortDato, langDato } from "../lib/ferie";
 import { lokalDato } from "../lib/dag";
 import {
   INN_TYPER, NIVA_CHIP, NIVA_TEKST, SAKTYPER, SAK_CHIP, SAK_STATUS, UT_TYPER, VARSELTYPER,
-  epostHolder, frister, fraSakSkjema, historikk, markerSendt, punkt, tidFraDato, tilSakSkjema,
-  type NsKontrakt, type NsSak, type NsVarsel, type SakSkjema, type SakStatus, type VarselType,
+  brevDato, brevFilnavn, brevOverskrift, epostHolder, frister, fraSakSkjema, historikk, markerSendt, punkt, tidFraDato, tilSakSkjema, varselUtkast,
+  type NsKontrakt, type NsSak, type NsVarsel, type SakSkjema, type SakStatus, type UtkastGrunnlag, type VarselType,
 } from "../lib/ns";
+import { logoSomPng } from "../lib/drakt";
+import { PROFIL } from "../lib/profil";
+import type { Data } from "../lib/ferie";
 import { usePlanlegger } from "./Plan";
 import { Bilder } from "./Bilder";
 import { SakTillegg } from "./Endringsregister";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 const klokke = (iso: string) => new Date(iso).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
+const prosjektNavn = (d: Data, k: NsKontrakt) => d.prosjekter.find((p) => p.id === k.prosjekt_id)?.navn ?? "";
+
+/** Det malene trenger fra saken. «Varslet» = første varsel vi har sendt på saken. */
+function grunnlag(d: Data, k: NsKontrakt, s: NsSak): UtkastGrunnlag {
+  const forste = (d.nsVarsler ?? []).filter((v) => v.sak_id === s.id && v.retning === "ut" && v.type === "varsel" && v.sendt).map((v) => v.sendt!).sort()[0];
+  return {
+    standard: k.standard, prosjekt: prosjektNavn(d, k), oppdaget: brevDato(lokalDato(s.oppdaget)),
+    tittel: s.tittel, beskrivelse: s.beskrivelse, type: s.type, belop: s.belop, dager: s.dager,
+    varslet: forste ? brevDato(lokalDato(forste)) : null,
+  };
+}
 
 export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: () => void }) {
   const { d, idag } = useApp();
@@ -145,7 +160,7 @@ function Varsler({ k, s, varsler }: { k: NsKontrakt; s: NsSak; varsler: NsVarsel
       {ny === "inn" && <NyttInn s={s} idag={idag} lukk={() => setNy(null)} />}
       {liste.length ? (
         <div className="list">
-          {liste.map((v) => <VarselRad key={v.id} k={k} v={v} slett={() => kjor(() => api.slettNsVarsel(v.id), "Utkastet er slettet")} />)}
+          {liste.map((v) => <VarselRad key={v.id} k={k} s={s} v={v} slett={() => kjor(() => api.slettNsVarsel(v.id), "Utkastet er slettet")} />)}
         </div>
       ) : !ny && <div className="empty">Ingen varsler på saken ennå.</div>}
     </section>
@@ -153,10 +168,12 @@ function Varsler({ k, s, varsler }: { k: NsKontrakt; s: NsSak; varsler: NsVarsel
 }
 
 function NyttUt({ k, s, lukk }: { k: NsKontrakt; s: NsSak; lukk: () => void }) {
-  const { kjor } = useApp();
+  const { d, kjor } = useApp();
+  const g = grunnlag(d, k, s);
   const [type, setType] = useState<VarselType>(s.status === "ny" ? "varsel" : "krav");
-  const [tekst, setTekst] = useState("");
-  const pkt = punkt(k.standard, s.type);
+  const [tekst, setTekst] = useState(() => varselUtkast(s.status === "ny" ? "varsel" : "krav", g));
+  // Bytter du type før du har rettet i teksten, byttes malen også
+  const byttType = (t: VarselType) => { if (tekst === varselUtkast(type, g)) setTekst(varselUtkast(t, g)); setType(t); };
   const lagre = async (e: React.FormEvent) => {
     e.preventDefault();
     if (await kjor(() => api.lagreNsVarsel({ sak_id: s.id, retning: "ut", type, tekst: tekst.trim(), sendt_til: k.bh_epost }).then(() => {}), "Utkastet er lagret")) lukk();
@@ -164,13 +181,14 @@ function NyttUt({ k, s, lukk }: { k: NsKontrakt; s: NsSak; lukk: () => void }) {
   return (
     <form onSubmit={lagre} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <label className="field"><span className="label">Hva sender du?</span>
-        <select value={type} onChange={(e) => setType(e.target.value as VarselType)}>
+        <select value={type} onChange={(e) => byttType(e.target.value as VarselType)}>
           {UT_TYPER.map((t) => <option key={t} value={t}>{VARSELTYPER[t]}</option>)}
         </select></label>
       <label className="field"><span className="label">Tekst</span>
-        <textarea rows={5} value={tekst} onChange={(e) => setTekst(e.target.value)}
-          placeholder={`Skriv hva som har skjedd, når, og hva dere tar forbehold om${pkt ? ` (NS ${k.standard} ${pkt})` : ""}.`} /></label>
-      <p className="small muted" style={{ margin: 0 }}>Lagres som utkast. Send varselet til byggherren, og marker det som sendt her etterpå.</p>
+        <textarea rows={10} value={tekst} onChange={(e) => setTekst(e.target.value)} /></label>
+      <p className="small muted" style={{ margin: 0 }}>{type === "krav"
+        ? "Teksten er fylt ut fra saken. Les den, rett det som trengs (beløp og dager), og lagre som utkast. Last ned PDF eller kopier teksten, send til byggherren, og marker det som sendt her etterpå."
+        : "Teksten er fylt ut fra saken. Les den, rett det som trengs, og lagre som utkast. Last ned PDF eller kopier teksten, send til byggherren, og marker det som sendt her etterpå."}</p>
       <div className="row">
         <button className="btn primary sm" disabled={!tekst.trim()}>Lagre utkast</button>
         <button type="button" className="btn sm" onClick={lukk}>Avbryt</button>
@@ -209,8 +227,9 @@ function NyttInn({ s, idag, lukk }: { s: NsSak; idag: string; lukk: () => void }
   );
 }
 
-function VarselRad({ k, v, slett }: { k: NsKontrakt; v: NsVarsel; slett: () => void }) {
-  const { kjor, idag } = useApp();
+function VarselRad({ k, s, v, slett }: { k: NsKontrakt; s: NsSak; v: NsVarsel; slett: () => void }) {
+  const { d, kjor, idag, meg } = useApp();
+  const [lager, setLager] = useState(false);
   const [modus, setModus] = useState<"" | "endre" | "sendt" | "svar">("");
   const [tekst, setTekst] = useState(v.tekst);
   const [til, setTil] = useState(v.sendt_til || k.bh_epost);
@@ -229,6 +248,32 @@ function VarselRad({ k, v, slett }: { k: NsKontrakt; v: NsVarsel; slett: () => v
     setFeil("");
     if (await kjor(() => api.lagreNsVarsel({ id: v.id, sak_id: v.sak_id, retning: v.retning, type: v.type, ...r.ok }).then(() => {}), "Markert som sendt")) setModus("");
   };
+  const lastNed = async () => {
+    setLager(true);
+    await kjor(async () => {
+      const { lagVarselBrev } = await import("../lib/varselBrev");
+      const logoKilde = d.logoMork ?? d.logo ?? null;
+      const logoPng = logoKilde ? await logoSomPng(logoKilde) : null;
+      const forfatter = d.ansatte.find((a) => a.id === v.opprettet_av) ?? meg;
+      const dato = v.sendt ? lokalDato(v.sendt) : idag;
+      const pdf = await lagVarselBrev({
+        firma: { navn: PROFIL.firma, linje: PROFIL.bedrift.linje, adresse: PROFIL.bedrift.adresse, orgnr: PROFIL.bedrift.orgnr, tlf: PROFIL.bedrift.tlf },
+        logo: logoPng ? { png: logoPng, plate: !d.logoMork } : null, drakt: d.drakt ?? null,
+        mottaker: { navn: k.bh_navn, epost: v.sendt_til && v.sendt_til.includes("@") ? v.sendt_til : k.bh_epost },
+        dato: brevDato(dato),
+        vedr: `${prosjektNavn(d, k)} – sak ${s.nr}: ${s.tittel}`,
+        overskrift: brevOverskrift(v.type, k.standard, s.type),
+        tekst: (modus === "endre" ? tekst : v.tekst).trim(),
+        avsender: { navn: forfatter.navn, epost: forfatter.epost },
+        utkast: !v.sendt,
+        sendt: v.sendt ? `Sendt ${brevDato(lokalDato(v.sendt))}${v.sendt_til ? ` til ${v.sendt_til}` : ""}.` : undefined,
+      });
+      const u = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
+      const a = document.createElement("a"); a.href = u; a.download = brevFilnavn(v.type, s.nr, prosjektNavn(d, k), dato); a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 10000);
+    });
+    setLager(false);
+  };
   const lagreSvar = async () => {
     if (!svar.trim()) return;
     if (await kjor(() => api.lagreNsVarsel({ id: v.id, sak_id: v.sak_id, retning: v.retning, type: v.type, svar: svar.trim(), svar_tid: v.svar_tid ?? new Date().toISOString() }).then(() => {}), "Svaret er registrert")) setModus("");
@@ -245,6 +290,7 @@ function VarselRad({ k, v, slett }: { k: NsKontrakt; v: NsVarsel; slett: () => v
           <button className="btn sm" onClick={() => setModus("endre")}>Endre</button>
           <button className="btn primary sm" onClick={() => setModus("sendt")}>Marker som sendt</button>
         </>}
+        {v.retning === "ut" && modus !== "endre" && <button className="btn sm" disabled={lager} onClick={lastNed}>{lager ? "Lager PDF …" : "Last ned PDF"}</button>}
         {!utkast && !v.svar_tid && !modus && <button className="btn sm" onClick={() => setModus("svar")}>{v.retning === "ut" ? "Registrer svar" : "Registrer vårt svar"}</button>}
       </div>
       {modus === "endre" ? (

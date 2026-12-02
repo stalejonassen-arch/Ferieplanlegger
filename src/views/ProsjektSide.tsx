@@ -99,6 +99,8 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
         <Adresse p={p} adr={adr} />
         {leder && <SlaaSammen p={p} tilbake={tilbake} />}
       </section>
+      {/* NS-prosjekt: «Meld hendelse» over modulknappene, så snekkeren slipper å rulle (Kontrakt-fanen har sin egen) */}
+      {del !== "kontrakt" && <MeldHendelse prosjektId={p.id} />}
       <nav className="seksjoner" aria-label="Deler av prosjektet">
         {deler.map(([x, t, n]) => (
           <button key={x} aria-pressed={del === x} onClick={() => setDel(x)}>
@@ -107,7 +109,7 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
           </button>
         ))}
       </nav>
-      {del === "oversikt" && <><MeldHendelse prosjektId={p.id} /><Oversikt p={p} /></>}
+      {del === "oversikt" && <Oversikt p={p} />}
       {del === "kontrakt" && <KontraktDel p={p} />}
       {del === "befaring" && <Befaringer p={p} />}
       {del === "plan" && <ProsjektPlan p={p} />}

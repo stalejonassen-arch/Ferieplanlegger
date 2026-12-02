@@ -22,16 +22,17 @@ Ingen feil i nettleserkonsollen under gjennomgangen.
 
 **Daglig leder på mobil:** fristoversikten og Kontrakt-fanen (`mobil-6-fristoversikt-leder.jpg`, `mobil-7-kontrakt-leder.jpg`).
 
-## Funnet under gjennomgangen (forslag, ikke endret)
+## Funnet under gjennomgangen (rettet 2. des. etter svar fra Ståle)
 
-- **«Meld hendelse» på mobil ligger under alle modulknappene** på Oversikt, så snekkeren må rulle ned for å finne den. Med tre trykk som mål kan kortet flyttes over modulknappene på NS-prosjekter. Gjelder utseende – Ståle avgjør.
-- **«Ikke godkjent» på tillegg som venter på byggherren** kan leses som «avvist». Forslag: «Venter på godkjenning». Gjelder ordlyd – Ståle avgjør.
-- Varselutkastet starter tomt. Det er som planlagt til Ståle har svart på malen (steg 7).
+- **«Meld hendelse»** ligger nå over modulknappene på NS-prosjekter, så snekkeren ser den uten å rulle (`mobil-8-meld-overst.jpg`).
+- **Tillegg som venter på byggherren** heter nå «Venter på godkjenning» (også summen i endringsregisteret).
+- **Varselutkastet** fylles ut fra saken etter den godkjente malen, og kan lastes ned som PDF-brev med firmalogo og brevhode (`pc-8-varsel-utkast.jpg`, `pc-7-varsel-pdf.jpg`).
 
 ## Må godkjennes før drift
 
 1. **Migrering `0086_kontrakt.sql`** – ikke kjørt mot databasen. Den lager tabellene `kontrakter`, `kontrakt_frister`, `ns_saker` og `ns_varsler` med tilgangsregler, legger `sak_id` på `tillegg`, `timer` og `bilder`, legger `bh_ref` på `tillegg` med ny `tillegg_vakt` (byggherren godkjenner på NS-prosjekter), og setter opp pg_cron-jobben `frist-varsel` (kl. 07 norsk tid). Bør kjøres på en kopi/gren av databasen først, med tilgangstestene i `test/database.test.ts`.
 2. **Deploy av `supabase/functions/paaminnelse`** – ikke deployet. Ny jobb `?jobb=frister` sender push til prosjektleder og purring til daglig leder. Kjør gjerne `?jobb=frister&test=1` mot drift først: den viser hva som ville blitt sendt, uten å sende.
-3. **E-postsending av varsler til byggherren** – ikke bygget. I dag sender prosjektleder varselet selv og trykker «Marker som sendt». Før appen kan sende selv trengs avsenderadresse, ordlyd i malen (advokat?) og PDF med brevhode – se «Spørsmål til Ståle» i `PLAN-kontrakt.md`.
-4. **Regeltabellen i `src/lib/ns.ts`** – bare punktnumre kontrollert mot CMS Kluge er fylt ut. Resten står tomt til advokat har sett over.
-5. **Slå på modulen** «Kontrakt (NS)» for Strand Fasade under Oppsett › Deler av appen (den er av som standard).
+3. **E-postsending av varsler til byggherren** – ikke bygget. Prosjektleder laster ned PDF-en (eller kopierer teksten), sender selv og trykker «Marker som sendt». Før appen kan sende selv trengs avsenderadresse og et eget ja fra Ståle.
+4. **Malene for krav og forbehold** – varselmalen er godkjent av Ståle. Malene for krav og forbehold er skrevet i samme stil og bør leses (gjerne av advokat) før de brukes mot byggherren.
+5. **Regeltabellen i `src/lib/ns.ts`** – bare punktnumre kontrollert mot CMS Kluge er fylt ut. Resten står tomt til advokat har sett over.
+6. **Slå på modulen** «Kontrakt (NS)» for Strand Fasade under Oppsett › Deler av appen (den er av som standard).

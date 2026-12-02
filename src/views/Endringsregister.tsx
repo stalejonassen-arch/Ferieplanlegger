@@ -31,7 +31,7 @@ export function Endringsregister({ k, apne }: { k: NsKontrakt; apne: (sakId: str
         <div><span className="label">Krevd</span><span className="v">{kr(reg.sum.krav)}</span><span className="small muted">eks. mva</span></div>
         <div><span className="label">Godkjent</span><span className="v">{kr(reg.sum.godkjent)}</span><span className="small muted">eks. mva</span></div>
         <div><span className="label">Fakturert</span><span className="v">{kr(reg.sum.fakturert)}</span><span className="small muted">eks. mva</span></div>
-        <div><span className="label">Ikke godkjent</span><span className="v">{kr(reg.sum.venter)}</span><span className="small muted">eks. mva</span></div>
+        <div><span className="label">Venter på godkjenning</span><span className="v">{kr(reg.sum.venter)}</span><span className="small muted">eks. mva</span></div>
         {reg.sum.dager > 0 && <div><span className="label">Fristforlengelse krevd</span><span className="v">{reg.sum.dager} dager</span></div>}
       </div>
       {rader.length ? (
@@ -169,7 +169,7 @@ export function SakTillegg({ k, sakId }: { k: NsKontrakt; sakId: string }) {
       <h2 style={{ margin: 0 }}>Tillegg på saken</h2>
       <div className="legend">
         <div><span className="label">Godkjent</span><span className="v">{kr(rad.godkjent)}</span><span className="small muted">eks. mva</span></div>
-        <div><span className="label">Ikke godkjent</span><span className="v">{kr(rad.venter)}</span><span className="small muted">eks. mva</span></div>
+        <div><span className="label">Venter på godkjenning</span><span className="v">{kr(rad.venter)}</span><span className="small muted">eks. mva</span></div>
         {rad.fakturert > 0 && <div><span className="label">Fakturert</span><span className="v">{kr(rad.fakturert)}</span><span className="small muted">eks. mva</span></div>}
       </div>
       <div className="list">{rad.tillegg.map((t) => <TilleggLinje key={t.id} t={t} k={k} />)}</div>
