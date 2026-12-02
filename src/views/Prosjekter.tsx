@@ -13,6 +13,7 @@ import { favoritter, Stjerne } from "./Favoritt";
 import { Fordeling } from "./Fordeling";
 import { Maal } from "./Maal";
 import { Omsetning } from "./Omsetning";
+import { Finansiering } from "./Finansiering";
 import { Fakturering } from "./Fakturering";
 import { liteFakturert, prosjektFakturering } from "../lib/faktura";
 import { PROFIL } from "../lib/profil";
@@ -167,6 +168,7 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
       {planlegger && <Kunder />}
       {leder && fraVisma && <Omsetning />}
       {leder && <Maal />}
+      {leder && <Finansiering />}
       {leder && <Fordeling />}
       {leder && fraVisma && <Fakturering />}
     </>

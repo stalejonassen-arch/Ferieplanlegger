@@ -1662,3 +1662,17 @@ button.mr-navn:hover { text-decoration: underline; }
 .rom-ny { display: flex; flex-direction: column; gap: 8px; }
 .rom-maal .field input[aria-invalid] { border-color: var(--warn); }
 .rom-innhold > .field, .rom-innhold .field { flex: none; }
+
+/* Leasing og lån – nedtelling */
+.finansiering .fin-rad { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.finansiering .fin-topp { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.finansiering .fin-ned { text-align: right; white-space: nowrap; }
+.finansiering .fin-tall { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.finansiering .fin-rad.snart .fin-tall { color: var(--approved); }
+.finansiering .fin-rad.snart .tbar i { background: var(--approved); }
+.finansiering .fin-rad .tbar i { background: var(--pending); }
+.finansiering .fin-rad.ferdig { opacity: .6; }
+.finansiering .fin-trapp { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.finansiering .fin-trapp td { padding: 4px 6px; border-top: 1px solid var(--line); }
+.finansiering .fin-trapp td.tall { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) { .finansiering .fin-topp { flex-direction: column; } .finansiering .fin-ned { text-align: left; } }

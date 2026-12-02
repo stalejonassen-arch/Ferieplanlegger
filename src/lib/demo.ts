@@ -86,6 +86,7 @@ function startdata(): Data {
     })(),
     serviceProsjekt: "psvc", serviceoppdrag: demoService(),
     kampanjer: demoKampanjer(),
+    finansiering: demoFinansiering(),
     omsetning: (() => { const y = new Date().getFullYear(), m = new Date().getMonth() + 1; const f = [0.88, 1.38, 2.06, 1.89, 2.70, 2.24, 1.61, 2.22, 2.73, 1.93, 1.45, 1.78], n = [0.99, 1.45, 2.83, 2.30, 2.71, 2.92, 1.69, 2.25, 2.77, 1.9, 1.5, 1.8]; const ut = []; for (let i = 0; i < 12; i++) { ut.push({ aar: y - 1, mnd: i + 1, belop: Math.round(f[i] * 1e6), oppdatert: new Date().toISOString() }); if (i + 1 <= m) ut.push({ aar: y, mnd: i + 1, belop: Math.round(n[i] * 1e6 * (i + 1 === m ? new Date().getDate() / 30 : 1)), oppdatert: new Date().toISOString() }); } return ut; })(), rapporter: [], lest: [], personrapporter: [], salgKategorier: demoSalg(), dgKategorier: structuredClone(STANDARD_DG), stempling: [], fravaer: [], egenmelding: { maksDager: 3, maksGanger: 4 },
     utstyr: demoUtstyr(), utstyrGrenser: { arbeidstoy: null, verktoy: null, sammeMnd: 6, kvoter: structuredClone(STANDARD_KVOTER) },
     ...demoPlan(addDays(m0, 7)) };
@@ -961,6 +962,14 @@ export function demoApi(): Api {
       if (g) Object.assign(g, rad); else liste.unshift({ id: nyId(), opprettet: new Date().toISOString(), ...rad });
       endret();
     },
+    async lagreFinansiering(f) {
+      if (!leder()) throw new Error("Du har ikke tilgang til å gjøre dette.");
+      const liste = (d.finansiering ??= []);
+      const g = f.id ? liste.find((x) => x.id === f.id) : undefined;
+      if (g) Object.assign(g, f); else liste.push({ ...f, id: nyId() });
+      endret();
+    },
+    async slettFinansiering(id) { d.finansiering = (d.finansiering ?? []).filter((x) => x.id !== id); endret(); },
     async slettKampanje(id) { d.kampanjer = (d.kampanjer ?? []).filter((x) => x.id !== id); endret(); },
     async lagrePush() { /* ikke i demo */ },
     async slettPush() { /* ikke i demo */ },
@@ -1005,6 +1014,19 @@ export function demoApi(): Api {
       endret();
     },
   };
+}
+
+/** Eksempler på leasingavtaler i demoen, regnet fra dagens dato så nedtellingen alltid ser levende ut */
+function demoFinansiering(): Data["finansiering"] {
+  const n = new Date();
+  const mnd = (m: number, slutt = false) => { const x = slutt ? new Date(n.getFullYear(), n.getMonth() + m + 1, 0) : new Date(n.getFullYear(), n.getMonth() + m, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+  const f = (id: string, objekt: string, regnr: string, start: number, slutt: number, terminbelop: number) =>
+    ({ id, kreditor: "Eksempel Finans", avtalenr: id.slice(-4), type: "leasing" as const, objekt, regnr, startdato: mnd(start), sluttdato: mnd(slutt, true), terminbelop, mva: true, merknad: "" });
+  return [
+    f("demo-fin-1001", "Varebil liten", "AB12345", -30, 5, 4200),
+    f("demo-fin-1002", "Varebil stor", "CD23456", -18, 17, 5900),
+    f("demo-fin-1003", "Lastebil med kran", "EF34567", -45, 14, 16500),
+  ];
 }
 
 /** Eksempel på en DM-kampanje i demoen: fire enkle sider tegnet som SVG */

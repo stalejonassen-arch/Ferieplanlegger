@@ -88,6 +88,8 @@ export interface Data {
   maalOmsetning?: number | null;
   /** Kampanjer fra Byggfag (DM) */
   kampanjer?: Kampanje[];
+  /** Leasing og lån på biler og maskiner (bare leder) */
+  finansiering?: import("./finansiering").Finansiering[];
   /** Arbeidsplan og materialliste (alle i bedriften ser dem) */
   oppgaver?: import("./plan").Oppgave[];
   leveranser?: import("./plan").Leveranse[];
