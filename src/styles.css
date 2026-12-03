@@ -1676,3 +1676,31 @@ button.mr-navn:hover { text-decoration: underline; }
 .finansiering .fin-trapp td { padding: 4px 6px; border-top: 1px solid var(--line); }
 .finansiering .fin-trapp td.tall { text-align: right; white-space: nowrap; }
 @media (max-width: 640px) { .finansiering .fin-topp { flex-direction: column; } .finansiering .fin-ned { text-align: left; } }
+
+/* Timer i pipen */
+.pipen { gap: 10px; }
+.pipe-kort { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .pipe-kort { grid-template-columns: 1fr 1fr; } .pipe-kort .sum { grid-column: 1 / -1; } }
+.pipe-tile { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--sunk); color: inherit; font: inherit; }
+button.pipe-tile { cursor: pointer; }
+.pipe-tile b { font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pipe-tile.valgt { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pipe-tile.sum { background: var(--surface); }
+.pipe-h { margin: 6px 0 0; font-size: 16px; }
+.pipe-liste { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pipe-rad { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer; background: var(--surface); }
+.pipe-rad:first-child { border-top: 0; }
+.pipe-rad:hover { background: var(--sunk); }
+.pipe-navn { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pipe-inne { color: var(--approved); font-weight: 600; }
+.pipe-tall { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; white-space: nowrap; min-width: 110px; }
+.pipe-tall.ok b { color: var(--approved); }
+.pipe-tall.snart b { color: var(--pending-text); }
+.pipe-tall.over b { color: var(--warn); }
+.pipe-tall .tbar { width: 100%; }
+.forbruk-igjen { font-size: 15px; }
+.forbruk-igjen b { font-size: 20px; }
+.forbruk.ok .forbruk-igjen b { color: var(--approved); }
+.forbruk.snart .forbruk-igjen b { color: var(--pending-text); }
+.forbruk.over .forbruk-igjen b { color: var(--warn); }
+.forbruk.lys .forbruk-igjen b { color: #FFFFFF; }

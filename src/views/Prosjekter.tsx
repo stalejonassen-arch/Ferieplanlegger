@@ -14,6 +14,7 @@ import { Fordeling } from "./Fordeling";
 import { Maal } from "./Maal";
 import { Omsetning } from "./Omsetning";
 import { Finansiering } from "./Finansiering";
+import { Pipen } from "./Pipen";
 import { Fakturering } from "./Fakturering";
 import { liteFakturert, prosjektFakturering } from "../lib/faktura";
 import { PROFIL } from "../lib/profil";
@@ -98,6 +99,7 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
           </div>
         </form>
       )}
+      {planlegger && <Pipen apne={setValgt} />}
       {fav.length > 0 && (
         <section className="panel">
           <h2 style={{ margin: 0 }}>Mine prosjekter</h2>
