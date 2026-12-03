@@ -223,11 +223,15 @@ export function sisteProsjekter(timer: Time[], ansattId: string, antall = 4) {
   return [...new Set(sortert.map((t) => t.prosjekt_id as string))].slice(0, antall);
 }
 
-/** Kalkulerte timer: det som er lagt inn i ByggLogg, ellers «Arbeid» på tilbud/ordre i Visma */
+/**
+ * Kalkulerte timer: det som er lagt inn i ByggLogg, ellers «Arbeid» på tilbud/ordre i Visma.
+ * 0 lagt inn i ByggLogg betyr «ingen arbeidstimer» (f.eks. et prosjekt bare for varekjøp) og går foran Visma.
+ */
 export const kalkyle = (p: Pick<Prosjekt, "estimert_timer" | "visma_kalkyle_timer">): number | null =>
-  p.estimert_timer ? Number(p.estimert_timer) : p.visma_kalkyle_timer ? Number(p.visma_kalkyle_timer) : null;
+  p.estimert_timer != null && Number(p.estimert_timer) === 0 ? 0
+    : p.estimert_timer ? Number(p.estimert_timer) : p.visma_kalkyle_timer ? Number(p.visma_kalkyle_timer) : null;
 /** Kommer kalkylen fra Visma (ikke lagt inn i ByggLogg)? */
-export const kalkyleFraVisma = (p: Pick<Prosjekt, "estimert_timer" | "visma_kalkyle_timer">) => !p.estimert_timer && !!p.visma_kalkyle_timer;
+export const kalkyleFraVisma = (p: Pick<Prosjekt, "estimert_timer" | "visma_kalkyle_timer">) => p.estimert_timer == null && !!p.visma_kalkyle_timer;
 
 export type TStatus = "ingen" | "ok" | "snart" | "over";
 /** Timestatus mot kalkyle (+ godkjente tillegg): grønn under 80 %, gul 80–100 %, rød over */
