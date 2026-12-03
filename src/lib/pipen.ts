@@ -67,6 +67,7 @@ export function pipen(d: Data, idag: string, naa = new Date()): Pipen {
     if (!p.aktiv || p.slatt_sammen_med || erInternt(d, p)) continue;
     const r = prosjektRest(d, p, naa);
     if (r.ramme == null) { utenKalkyle.push(p); continue; }
+    if (r.ramme === 0) continue; // «Ingen arbeidstimer» (0 lagt inn): ikke ordrereserve
     const s = sist.get(p.id) ?? null;
     const status: PipeStatus = r.fort <= 0 ? "venter" : r.inne.length || (s && s >= grense) ? "pagar" : "stille";
     const rad: PipeProsjekt = { p, ramme: r1(r.ramme), fort: r1(r.fort), igjen: r1(r.igjen ?? 0), over: r1(r.over), status, sist: s, inne: r.inne };

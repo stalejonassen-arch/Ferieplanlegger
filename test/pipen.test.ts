@@ -59,3 +59,16 @@ describe("timer i pipen", () => {
     expect(r.igjen).toBe(44);
   });
 });
+
+describe("ingen arbeidstimer", () => {
+  it("0 lagt inn i ByggLogg går foran Visma og holder prosjektet utenfor pipen", async () => {
+    const { kalkyle, kalkyleFraVisma } = await import("../src/lib/timer");
+    expect(kalkyle({ estimert_timer: 0, visma_kalkyle_timer: 33 })).toBe(0);
+    expect(kalkyleFraVisma({ estimert_timer: 0, visma_kalkyle_timer: 33 })).toBe(false);
+    expect(kalkyle({ estimert_timer: null, visma_kalkyle_timer: 33 })).toBe(33);
+    const d = { prosjekter: [p("Varer", { estimert_timer: 0, visma_kalkyle_timer: 33 })], timer: [], tillegg: [], stempling: [] } as unknown as Data;
+    const r = pipen(d, "2026-12-03");
+    expect(r.venter).toHaveLength(0);
+    expect(r.utenKalkyle).toHaveLength(0);
+  });
+});
