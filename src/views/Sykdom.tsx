@@ -59,7 +59,7 @@ export function Sykdom() {
               <input type="date" value={f.til} min={f.fra} onChange={(e) => setF({ ...f, til: e.target.value })} required /></label>
             {f.type === "sykmelding" && (
               <label className="field kort"><span className="label">Grad %</span>
-                <input type="number" min={1} max={100} step={10} value={f.grad} onChange={(e) => setF({ ...f, grad: e.target.value })} /></label>
+                <input type="number" min={1} max={100} step={1} value={f.grad} onChange={(e) => setF({ ...f, grad: e.target.value })} /></label>
             )}
           </div>
           <label className="field"><span className="label">Merknad (valgfritt)</span>
