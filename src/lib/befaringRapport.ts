@@ -5,7 +5,7 @@ import type { Drakt } from "./drakt";
 import type { Data } from "./ferie";
 import { langDato } from "./ferie";
 import { BEFARING_SVAR, BEFARING_TYPE, type Befaring } from "./befaring";
-import { PROFIL } from "./profil";
+import { firma, orgnrVis } from "./profil";
 import {
   A4, BREDDE, DEMPET, Flyt, GRA, GRONN, LINJE, M, ROD, TEKST, bilde, brytLinjer, ikon, nokkeltallRad, rammer, rundRekt,
   smultring, startRapport, tegnForside, type Fonter, type Logo,
@@ -44,7 +44,7 @@ export function befaringData(d: Data, b: Befaring, bilder: { data: Uint8Array; t
     ["Til stede", b.deltakere],
   ];
   return {
-    firma: PROFIL.firma,
+    firma: firma(d.bedrift).navn,
     tittel: b.tittel,
     type: BEFARING_TYPE[b.type],
     info: info.filter((x): x is [string, string] => !!x[1]),
@@ -57,8 +57,8 @@ export function befaringData(d: Data, b: Befaring, bilder: { data: Uint8Array; t
     signatur: b.signatur ? { png: b.signatur, navn: b.signert_navn, tid: b.signert_tid ? langDato(b.signert_tid.slice(0, 10)) : "" } : undefined,
     overtakelse: b.type === "overtakelse",
     rom: (b.rom ?? []).filter((r) => r.navn.trim()),
-    firmaLinje: PROFIL.bedrift.linje,
-    bunn: [PROFIL.firma, PROFIL.bedrift.orgnr && `Org.nr. ${PROFIL.bedrift.orgnr}`, PROFIL.bedrift.adresse, PROFIL.bedrift.tlf && `Tlf. ${PROFIL.bedrift.tlf}`].filter(Boolean).join("  ·  "),
+    firmaLinje: firma(d.bedrift).beskrivelse,
+    bunn: (() => { const f = firma(d.bedrift); return [f.navn, f.orgnr && `Org.nr. ${orgnrVis(f.orgnr)}`, f.adresseLinje, f.telefon && `Tlf. ${f.telefon}`].filter(Boolean).join("  ·  "); })(),
     drakt: d.drakt ?? null,
   };
 }

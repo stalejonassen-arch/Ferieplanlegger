@@ -7,7 +7,7 @@ import { harVisma } from "../lib/visma";
 import { lagInnhold, rapportType, type DgDel, type Innhold } from "../lib/personrapport";
 import { kategoriFor, type DgKategori } from "../lib/dg";
 import { t2 } from "../lib/timer";
-import { PROFIL } from "../lib/profil";
+import { firma, orgnrVis } from "../lib/profil";
 
 /** Smultring i SVG: deler med farge (CSS-variabler) og tall i midten */
 function Smultring({ deler, midt, under }: { deler: { verdi: number; farge: string; navn: string }[]; midt: string; under: string }) {
@@ -44,11 +44,11 @@ function Sammenlign({ rader, enhet }: { rader: { navn: string; verdi: number | n
 }
 
 /** Lager rapporten som PDF og laster den ned */
-async function lastNedPdf(innhold: Innhold, kommentar: string | undefined, d: { logo?: string | null; logoMork?: string | null; drakt?: import("../lib/drakt").Drakt | null }) {
+async function lastNedPdf(innhold: Innhold, kommentar: string | undefined, d: import("../lib/ferie").Data) {
   const [{ lagPersonrapportPdf }, { firmaLogo }] = await Promise.all([import("../lib/personrapportPdf"), import("../lib/pdfStil")]);
   const pdf = await lagPersonrapportPdf(innhold, {
-    firma: PROFIL.firma, firmaLinje: PROFIL.bedrift.linje, kommentar, logo: await firmaLogo(d), drakt: d.drakt ?? null,
-    bunn: [PROFIL.firma, PROFIL.bedrift.orgnr && `Org.nr. ${PROFIL.bedrift.orgnr}`, PROFIL.bedrift.adresse, PROFIL.bedrift.tlf && `Tlf. ${PROFIL.bedrift.tlf}`].filter(Boolean).join("  ·  "),
+    firma: firma(d.bedrift).navn, firmaLinje: firma(d.bedrift).beskrivelse, kommentar, logo: await firmaLogo(d), drakt: d.drakt ?? null,
+    bunn: (() => { const f = firma(d.bedrift); return [f.navn, f.orgnr && `Org.nr. ${orgnrVis(f.orgnr)}`, f.adresseLinje, f.telefon && `Tlf. ${f.telefon}`].filter(Boolean).join("  ·  "); })(),
   });
   const u = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
   const a = document.createElement("a"); a.href = u; a.download = `Månedsrapport ${periodeNavn(innhold.periode)} ${innhold.navn}.pdf`; a.click();
@@ -81,7 +81,7 @@ export function PersonrapportKort({ innhold, kommentar, egen }: { innhold: Innho
       <div className="prapport-hero">
         <svg className="prapport-hus" viewBox="0 0 200 120" aria-hidden="true"><path d="M10 60 L70 10 L130 60 M25 50 V115 H115 V50" /><path d="M100 70 L150 28 L200 70" /></svg>
         <div className="prapport-hero-topp">
-          {d.logoMork || d.logo ? <img className={`prapport-logo${d.logoMork ? "" : " plate"}`} src={(d.logoMork ?? d.logo)!} alt={PROFIL.firma} /> : <b>{PROFIL.firma}</b>}
+          {d.logoMork || d.logo ? <img className={`prapport-logo${d.logoMork ? "" : " plate"}`} src={(d.logoMork ?? d.logo)!} alt={firma(d.bedrift).navn} /> : <b>{firma(d.bedrift).navn}</b>}
           <span className="prapport-merke"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 30 L32 9 L58 30" strokeWidth="7" /><path d="M15 27 V55 H49 V27" strokeWidth="6" /><path className="hake" d="M23 41 L30 48 L42 35" strokeWidth="6" /></svg>ByggLogg</span>
         </div>
         <span className="prapport-pille">{egen ? "Din månedsrapport" : "Månedsrapport"}</span>

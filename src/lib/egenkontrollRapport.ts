@@ -7,7 +7,7 @@ import type { Data } from "./ferie";
 import { langDato } from "./ferie";
 import { AVVIK_STATUS } from "./hms";
 import { KONTROLL_STATUS, SVAR, kontrollStatus, type Svar } from "./kvalitet";
-import { PROFIL } from "./profil";
+import { firma, orgnrVis } from "./profil";
 import {
   A4, BREDDE, DEMPET, Flyt, GRA, GRONN, LINJE, M, ORANSJE, ROD, TEKST, brytLinjer, ikon, rammer, rundRekt, smultring, startRapport,
   tegnForside, type Fonter, type Logo,
@@ -43,12 +43,12 @@ export function egenkontrollData(d: Data, p: Prosjekt, utarbeidetAv: string, ida
     .sort((a, b) => (a.frist ?? "9999").localeCompare(b.frist ?? "9999") || a.opprettet.localeCompare(b.opprettet));
   const ider = new Set(lister.map((s) => s.id));
   return {
-    firma: PROFIL.firma,
+    firma: firma(d.bedrift).navn,
     prosjekt: `${p.visma_nr ? `${p.visma_nr} · ` : ""}${p.navn}`,
     adresse: p.adresse || undefined,
     kunde: k?.navn || undefined,
-    firmaLinje: PROFIL.bedrift.linje,
-    bunn: [PROFIL.firma, PROFIL.bedrift.orgnr && `Org.nr. ${PROFIL.bedrift.orgnr}`, PROFIL.bedrift.adresse, PROFIL.bedrift.tlf && `Tlf. ${PROFIL.bedrift.tlf}`].filter(Boolean).join("  ·  "),
+    firmaLinje: firma(d.bedrift).beskrivelse,
+    bunn: (() => { const f = firma(d.bedrift); return [f.navn, f.orgnr && `Org.nr. ${orgnrVis(f.orgnr)}`, f.adresseLinje, f.telefon && `Tlf. ${f.telefon}`].filter(Boolean).join("  ·  "); })(),
     drakt: d.drakt ?? null,
     utarbeidetAv, dato: langDato(idag),
     plan: lister.map((s) => ({
