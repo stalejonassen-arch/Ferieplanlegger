@@ -89,6 +89,8 @@ export interface Api {
   /** Leder: personlige månedsrapporter (lagres og publiseres samlet) */
   lagrePersonrapporter(r: { ansatt_id: string; periode: string; innhold: import("./personrapport").Innhold; kommentar: string; publiser: boolean }[]): Promise<void>;
   slettPersonrapport(id: string): Promise<void>;
+  /** Leder: send en publisert rapport på e-post på nytt */
+  sendPersonrapportEpost(id: string): Promise<void>;
   markerPersonrapportLest(id: string): Promise<void>;
   lagreDgKategorier(k: import("./dg").DgKategori[]): Promise<void>;
   /** Leder: hvilke ansatte som har slått på push-varsler */
@@ -729,6 +731,7 @@ function supabaseApi(sb: SupabaseClient): Api {
       if (rader.length) ok(await sb.from("personrapporter").upsert(rader, { onConflict: "ansatt_id,periode" }));
     },
     async slettPersonrapport(id) { ok(await sb.from("personrapporter").delete().eq("id", id)); },
+    async sendPersonrapportEpost(id) { ok(await sb.rpc("send_personrapport_epost", { r: id })); },
     async markerPersonrapportLest(id) { ok(await sb.rpc("marker_personrapport_lest", { r: id })); },
     async lagreDgKategorier(k) { ok(await sb.rpc("lagre_dg_kategorier", { k })); },
     async ansatteMedPush() { const r = await sb.rpc("ansatte_med_push"); return r.error ? [] : (r.data as string[]); },

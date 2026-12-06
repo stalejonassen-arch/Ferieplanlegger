@@ -588,6 +588,7 @@ export function demoApi(): Api {
       }
       endret();
     },
+    async sendPersonrapportEpost(id) { if (!leder()) throw new Error("Bare leder kan sende rapporter."); if (!(d.personrapporter ?? []).some((x) => x.id === id && x.publisert)) throw new Error("Fant ikke en publisert rapport."); },
     async slettPersonrapport(id) { if (!leder()) throw new Error("Bare leder kan slette."); d.personrapporter = (d.personrapporter ?? []).filter((x) => x.id !== id); endret(); },
     async markerPersonrapportLest(id) { const r = (d.personrapporter ?? []).find((x) => x.id === id && x.ansatt_id === meg()?.id && x.publisert); if (r && !r.lest) { r.lest = new Date().toISOString(); endret(); } },
     async sendInvitasjon(id) {

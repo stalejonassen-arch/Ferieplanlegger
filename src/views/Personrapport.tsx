@@ -249,7 +249,10 @@ export function PersonrapporterLeder() {
                   {f?.publisert && <div className="s">Publisert {kl(f.publisert)} · {f.lest ? `lest ${kl(f.lest)}` : "ikke lest ennå"}</div>}
                 </div>
               </label>
-              <div className="acts"><button type="button" className="btn sm" onClick={() => setVis(vis === a.id ? null : a.id)}>{vis === a.id ? "Skjul" : "Vis"}</button></div>
+              <div className="acts">
+                {f?.publisert && <button type="button" className="btn sm" onClick={() => kjor(() => api.sendPersonrapportEpost(f.id), `E-posten er sendt på nytt til ${a.navn.split(" ")[0]}`)}>Send e-post på nytt</button>}
+                <button type="button" className="btn sm" onClick={() => setVis(vis === a.id ? null : a.id)}>{vis === a.id ? "Skjul" : "Vis"}</button>
+              </div>
               {valgt.has(a.id) && (
                 <div className="full"><input type="text" placeholder={`Et par ord til ${a.navn.split(" ")[0]} (valgfritt)`} value={kommentar[a.id] ?? ""} maxLength={4000}
                   onChange={(e) => setKommentar({ ...kommentar, [a.id]: e.target.value })} aria-label={`Kommentar til ${a.navn}`} /></div>
@@ -260,6 +263,15 @@ export function PersonrapporterLeder() {
         })}
       </div>
       <div className="row">
+        {(() => {
+          const pub = kandidater.map((a) => finnes(a.id)).filter((f): f is NonNullable<typeof f> => !!f?.publisert);
+          return pub.length > 0 && (
+            <button className="btn" onClick={() => {
+              if (!window.confirm(`Sende ${periodeNavn(periode)}-rapporten på e-post på nytt til ${pub.length} ansatte?`)) return;
+              void kjor(async () => { for (const f of pub) await api.sendPersonrapportEpost(f.id); }, `${pub.length} e-poster er sendt på nytt`);
+            }}>Send e-post på nytt til alle ({pub.length})</button>
+          );
+        })()}
         <button className="btn primary" disabled={!kandidater.some((a) => valgt.has(a.id))} onClick={publiser}>{kandidater.some((a) => valgt.has(a.id) && finnes(a.id)?.publisert) ? "Publiser / oppdater" : "Publiser"} for {kandidater.filter((a) => valgt.has(a.id)).length} valgte</button>
       </div>
       {harVisma(d) && <DgRegler />}
