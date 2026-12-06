@@ -6,7 +6,7 @@ import { api, nobbLenke, type FdvDok, type FdvVare } from "../lib/api";
 import { langDato } from "../lib/ferie";
 import { logoSomPng } from "../lib/drakt";
 import { PROFIL } from "../lib/profil";
-import { t2, type Prosjekt } from "../lib/timer";
+import { kalkyle, t2, ukenr, type Prosjekt } from "../lib/timer";
 import type { RapportData } from "../lib/sluttrapport";
 import { delAdresse, rapportFilnavn, eiendom, erSjekkliste, FAG, filnavn, klarForBoligmappa, lagZip, matrikkelTekst, sokKartverket, type BoligmappaEksport, type Eiendom, type KartverketTreff } from "../lib/boligmappa";
 
@@ -97,6 +97,21 @@ export function Sluttdok({ p }: { p: Prosjekt }) {
       matrikkel: matrikkelTekst(e) || undefined, fag: e.fag,
       utfort: datoer.length ? `${langDato(datoer[0]!)} – ${langDato(datoer[datoer.length - 1]!)}` : undefined,
       timer: medTimer && sumT > 0 ? `${t2(sumT)} timer` : undefined,
+      ...(medTimer && sumT > 0 ? (() => {
+        const uker = new Map<string, number>(), pers = new Map<string, number>();
+        for (const t of timer) {
+          const u = `${t.dato.slice(0, 4)}-${String(ukenr(t.dato)).padStart(2, "0")}`;
+          uker.set(u, (uker.get(u) ?? 0) + Number(t.timer));
+          const n = d.ansatte.find((a) => a.id === t.ansatt_id)?.navn ?? "Andre";
+          pers.set(n, (pers.get(n) ?? 0) + Number(t.timer));
+        }
+        const kalk = kalkyle(p);
+        return {
+          timerTall: sumT, kalkyle: kalk || null, arbeidsdager: new Set(datoer).size,
+          timerPerUke: [...uker].sort(([a], [b]) => a.localeCompare(b)).map(([u, v]) => ({ navn: `Uke ${Number(u.slice(5))}`, verdi: v })),
+          timerPerPerson: [...pers].sort((a, b) => b[1] - a[1]).map(([navn, verdi]) => ({ navn, verdi })),
+        };
+      })() : {}),
       utarbeidetAv: meg.navn, dato: langDato(idag), innledning: innledning.trim() || undefined,
       dagbok: medDagbok ? dagbok.map((x) => ({ dato: langDato(x.dato), tekst: x.tekst })) : [],
       tillegg: tillegg.map((x) => ({

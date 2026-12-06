@@ -7,6 +7,53 @@ import { harVisma } from "../lib/visma";
 import { lagInnhold, rapportType, type DgDel, type Innhold } from "../lib/personrapport";
 import { kategoriFor, type DgKategori } from "../lib/dg";
 import { t2 } from "../lib/timer";
+import { PROFIL } from "../lib/profil";
+
+/** Smultring i SVG: deler med farge (CSS-variabler) og tall i midten */
+function Smultring({ deler, midt, under }: { deler: { verdi: number; farge: string; navn: string }[]; midt: string; under: string }) {
+  const sum = deler.reduce((n, d) => n + d.verdi, 0) || 1, r = 42, o = 2 * Math.PI * r;
+  let start = 0;
+  return (
+    <svg className="prapport-ring" viewBox="0 0 120 120" role="img" aria-label={deler.map((d) => `${d.navn} ${t2(d.verdi)}`).join(", ")}>
+      <circle cx="60" cy="60" r={r} fill="none" stroke="var(--sunk)" strokeWidth="16" />
+      {deler.filter((d) => d.verdi > 0).map((d) => {
+        const l = (d.verdi / sum) * o;
+        const el = <circle key={d.navn} cx="60" cy="60" r={r} fill="none" stroke={d.farge} strokeWidth="16" strokeDasharray={`${l} ${o - l}`} strokeDashoffset={-start} transform="rotate(-90 60 60)" />;
+        start += l; return el;
+      })}
+      <text x="60" y="60" textAnchor="middle" className="prapport-ring-tall">{midt}</text>
+      <text x="60" y="76" textAnchor="middle" className="prapport-ring-tekst">{under}</text>
+    </svg>
+  );
+}
+
+/** Liggende stolper for å sammenligne perioder */
+function Sammenlign({ rader, enhet }: { rader: { navn: string; verdi: number | null; uthev?: boolean }[]; enhet: (n: number) => string }) {
+  const maks = Math.max(...rader.map((r) => r.verdi ?? 0), 1);
+  return (
+    <div className="prapport-sml">
+      {rader.filter((r) => r.verdi != null).map((r) => (
+        <div key={r.navn} className={r.uthev ? "uthev" : ""}>
+          <span>{r.navn}</span>
+          <i><b style={{ width: `${Math.max(2, ((r.verdi ?? 0) / maks) * 100)}%` }} /></i>
+          <em>{enhet(r.verdi ?? 0)}</em>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Lager rapporten som PDF og laster den ned */
+async function lastNedPdf(innhold: Innhold, kommentar: string | undefined, d: { logo?: string | null; logoMork?: string | null; drakt?: import("../lib/drakt").Drakt | null }) {
+  const [{ lagPersonrapportPdf }, { firmaLogo }] = await Promise.all([import("../lib/personrapportPdf"), import("../lib/pdfStil")]);
+  const pdf = await lagPersonrapportPdf(innhold, {
+    firma: PROFIL.firma, firmaLinje: PROFIL.bedrift.linje, kommentar, logo: await firmaLogo(d), drakt: d.drakt ?? null,
+    bunn: [PROFIL.firma, PROFIL.bedrift.orgnr && `Org.nr. ${PROFIL.bedrift.orgnr}`, PROFIL.bedrift.adresse, PROFIL.bedrift.tlf && `Tlf. ${PROFIL.bedrift.tlf}`].filter(Boolean).join("  ·  "),
+  });
+  const u = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
+  const a = document.createElement("a"); a.href = u; a.download = `Månedsrapport ${periodeNavn(innhold.periode)} ${innhold.navn}.pdf`; a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
 
 const kr = (n: number) => `${Math.round(n).toLocaleString("nb-NO")} kr`;
 const pst = (n: number | null) => (n == null ? "–" : `${n.toLocaleString("nb-NO", { maximumFractionDigits: 1 })} %`);
@@ -24,18 +71,47 @@ function Endring({ fra, til, lavErBra, enhet = " %-poeng" }: { fra: number | nul
 
 /** Selve rapporten (samme visning for den ansatte og for leder) */
 export function PersonrapportKort({ innhold, kommentar, egen }: { innhold: Innhold; kommentar?: string; egen?: boolean }) {
+  const { d } = useApp();
   const t = innhold.timer;
+  const [lager, setLager] = useState(false);
+  const [feil, setFeil] = useState("");
+  const mnd = periodeNavn(innhold.periode);
   return (
     <div className="prapport">
-      <div className="prapport-topp">
-        <div className="small muted">{egen ? "Din månedsrapport" : "Månedsrapport"}</div>
-        <h3 style={{ margin: 0 }}>{egen ? periodeNavn(innhold.periode) : `${innhold.navn} – ${periodeNavn(innhold.periode)}`}</h3>
+      <div className="prapport-hero">
+        <svg className="prapport-hus" viewBox="0 0 200 120" aria-hidden="true"><path d="M10 60 L70 10 L130 60 M25 50 V115 H115 V50" /><path d="M100 70 L150 28 L200 70" /></svg>
+        <div className="prapport-hero-topp">
+          {d.logoMork || d.logo ? <img className={`prapport-logo${d.logoMork ? "" : " plate"}`} src={(d.logoMork ?? d.logo)!} alt={PROFIL.firma} /> : <b>{PROFIL.firma}</b>}
+          <span className="prapport-merke"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 30 L32 9 L58 30" strokeWidth="7" /><path d="M15 27 V55 H49 V27" strokeWidth="6" /><path className="hake" d="M23 41 L30 48 L42 35" strokeWidth="6" /></svg>ByggLogg</span>
+        </div>
+        <span className="prapport-pille">{egen ? "Din månedsrapport" : "Månedsrapport"}</span>
+        <h3>{mnd.charAt(0).toUpperCase() + mnd.slice(1)}</h3>
+        <div className="prapport-navn">{innhold.navn}</div>
+        <button type="button" className="btn sm prapport-pdf" disabled={lager} onClick={async () => {
+          setLager(true); setFeil("");
+          try { await lastNedPdf(innhold, kommentar, d); } catch (e) { setFeil(e instanceof Error ? e.message : String(e)); }
+          setLager(false);
+        }}>{lager ? "Lager PDF …" : "Last ned som PDF"}</button>
       </div>
+      {feil && <p className="error" role="alert">{feil}</p>}
       {t && (
         <div className="prapport-del">
           <h4>Timer på kunde og interntid</h4>
           {t.sum === 0 ? <p className="small muted">Ingen timer ført denne måneden.</p> : (
             <>
+              <div className="prapport-graf">
+                <Smultring midt={t2(t.sum)} under="timer" deler={[
+                  { navn: "På kunde", verdi: t.kunde, farge: "var(--approved)" },
+                  { navn: "Ikke fakturerbart", verdi: t.ikkeFakturerbart, farge: "var(--pending)" },
+                  { navn: "Interntid", verdi: t.intern, farge: "var(--info)" },
+                ]} />
+                <Sammenlign enhet={(n) => pst(n)} rader={[
+                  { navn: "Interntid nå", verdi: t.andelIntern, uthev: true },
+                  { navn: "Forrige måned", verdi: t.forrige?.andelIntern ?? null },
+                  { navn: "Hittil i år", verdi: t.hittil.andelIntern },
+                  { navn: "Snitt snekkerne", verdi: t.snittAndelIntern },
+                ]} />
+              </div>
               <div className="prapport-tall">
                 <div><span className="label">På kunde</span><b>{t2(t.kunde)} t</b></div>
                 <div><span className="label">Interntid</span><b>{t2(t.intern)} t</b></div>
@@ -72,6 +148,18 @@ function DgBlokk({ k, totalt }: { k: DgDel; totalt?: boolean }) {
       <h4>{totalt ? "Totalt – alt salg denne måneden" : `DG ${k.navn.toLowerCase()}`}</h4>
       {k.mnd.omsetning === 0 && k.hittil.omsetning === 0 ? <p className="small muted">Ikke noe salg registrert.</p> : (
         <>
+          <div className="prapport-graf">
+            <Smultring midt={pst(k.mnd.dg)} under="DG" deler={[
+              { navn: "Dekningsbidrag", verdi: Math.max(0, k.mnd.db), farge: "var(--approved)" },
+              { navn: "Kostnad", verdi: Math.max(0, k.mnd.omsetning - k.mnd.db), farge: "var(--sunk)" },
+            ]} />
+            <Sammenlign enhet={(n) => pst(n)} rader={[
+              { navn: "DG nå", verdi: k.mnd.dg, uthev: true },
+              { navn: "Forrige måned", verdi: k.forrige.dg },
+              { navn: "Hittil i år", verdi: k.hittil.dg },
+              ...(k.ifjor.omsetning > 0 ? [{ navn: "Samme mnd i fjor", verdi: k.ifjor.dg }] : []),
+            ]} />
+          </div>
           <div className="prapport-tall">
             <div className="stor"><span className="label">DG denne måneden</span><b>{pst(k.mnd.dg)}</b></div>
             <div><span className="label">Salg</span><b>{kr(k.mnd.omsetning)}</b></div>
