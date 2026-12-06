@@ -1704,3 +1704,28 @@ button.pipe-tile { cursor: pointer; }
 .forbruk.snart .forbruk-igjen b { color: var(--pending-text); }
 .forbruk.over .forbruk-igjen b { color: var(--warn); }
 .forbruk.lys .forbruk-igjen b { color: #FFFFFF; }
+
+/* Personlig månedsrapport: toppfelt med logo og grafikk */
+.prapport-hero { position: relative; overflow: hidden; margin: -16px -16px 0; padding: 16px 16px 18px; border-radius: 14px 14px 0 0; background: linear-gradient(135deg, var(--navy), color-mix(in srgb, var(--navy) 70%, #000)); color: #fff; border-bottom: 5px solid var(--bf-yellow); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.prapport-hus { position: absolute; right: -10px; bottom: -6px; width: 240px; height: auto; fill: none; stroke: rgba(255,255,255,.09); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.prapport-hero-topp { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; margin-bottom: 8px; }
+.prapport-logo { max-height: 40px; max-width: 150px; object-fit: contain; }
+.prapport-logo.plate { background: #fff; padding: 4px 6px; border-radius: 6px; }
+.prapport-merke { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 15px; }
+.prapport-merke svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.prapport-merke .hake { stroke: var(--bf-yellow); }
+.prapport-pille { background: var(--bf-yellow); color: var(--navy); font-weight: 700; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+.prapport-hero h3 { margin: 2px 0 0; font-family: var(--f-display); font-style: italic; font-weight: 800; font-size: 32px; line-height: 1.05; color: #fff; }
+.prapport-navn { color: rgba(255,255,255,.8); font-size: 15px; }
+.prapport-pdf { position: relative; margin-top: 6px; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.35); }
+.prapport-graf { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 10px; }
+.prapport-ring { width: 128px; height: 128px; flex: none; }
+.prapport-ring-tall { font: 700 17px var(--f-mono, monospace); fill: var(--fg); }
+.prapport-ring-tekst { font-size: 10px; fill: var(--muted); }
+.prapport-sml { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.prapport-sml > div { display: grid; grid-template-columns: 112px 1fr 58px; align-items: center; gap: 8px; font-size: 13px; }
+.prapport-sml i { height: 10px; border-radius: 5px; background: var(--sunk); overflow: hidden; display: block; }
+.prapport-sml i b { display: block; height: 100%; border-radius: 5px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.prapport-sml .uthev i b { background: var(--accent); }
+.prapport-sml .uthev span { font-weight: 700; }
+.prapport-sml em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }

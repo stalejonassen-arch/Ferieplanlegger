@@ -1,12 +1,15 @@
 // Befaringsrapport (PDF): punkter med svar, mål og merknader, notat, bilder og kundens signatur.
 // Sendes til kunden etter befaring før tilbud, eller som protokoll ved overtakelse.
-import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
+import { rgb } from "pdf-lib";
+import type { Drakt } from "./drakt";
 import type { Data } from "./ferie";
 import { langDato } from "./ferie";
 import { BEFARING_SVAR, BEFARING_TYPE, type Befaring } from "./befaring";
 import { PROFIL } from "./profil";
-import { brytLinjer } from "./sluttrapport";
+import {
+  A4, BREDDE, DEMPET, Flyt, GRA, GRONN, LINJE, M, ROD, TEKST, bilde, brytLinjer, ikon, nokkeltallRad, rammer, rundRekt,
+  smultring, startRapport, tegnForside, type Fonter, type Logo,
+} from "./pdfStil";
 import { mengdeLinjer, romMaalTekst, romMengder, romSkisse, sumMengder, type BefaringRom } from "./befaringRom";
 
 export interface BefaringRapportData {
@@ -20,6 +23,10 @@ export interface BefaringRapportData {
   signatur?: { png: string; navn: string; tid: string };
   overtakelse: boolean;
   rom?: BefaringRom[];
+  firmaLinje?: string;
+  bunn?: string;
+  logo?: Logo | null;
+  drakt?: Drakt | null;
 }
 
 /** Samler det som skal i rapporten. Bildene hentes av den som kaller (de ligger i lagringen). */
@@ -50,167 +57,138 @@ export function befaringData(d: Data, b: Befaring, bilder: { data: Uint8Array; t
     signatur: b.signatur ? { png: b.signatur, navn: b.signert_navn, tid: b.signert_tid ? langDato(b.signert_tid.slice(0, 10)) : "" } : undefined,
     overtakelse: b.type === "overtakelse",
     rom: (b.rom ?? []).filter((r) => r.navn.trim()),
+    firmaLinje: PROFIL.bedrift.linje,
+    bunn: [PROFIL.firma, PROFIL.bedrift.orgnr && `Org.nr. ${PROFIL.bedrift.orgnr}`, PROFIL.bedrift.adresse, PROFIL.bedrift.tlf && `Tlf. ${PROFIL.bedrift.tlf}`].filter(Boolean).join("  ·  "),
+    drakt: d.drakt ?? null,
   };
 }
 
-const A4 = { w: 595.28, h: 841.89 };
-const M = 48;
-const B_ = A4.w - 2 * M;
-const NAVY = rgb(0x0b / 255, 0x1f / 255, 0x5c / 255);
-const TEKST = rgb(0x1b / 255, 0x22 / 255, 0x36 / 255);
-const DEMPET = rgb(0x5a / 255, 0x62 / 255, 0x78 / 255);
-const LINJE = rgb(0xd5 / 255, 0xda / 255, 0xe6 / 255);
-const FARGE: Record<string, ReturnType<typeof rgb>> = { ok: rgb(0.12, 0.5, 0.25), avvik: rgb(0.75, 0.2, 0.15), na: DEMPET };
+const FARGE: Record<string, ReturnType<typeof rgb>> = { ok: GRONN, avvik: ROD, na: DEMPET };
+const IKON: Record<string, string> = { ok: "sjekk", avvik: "varsel", na: "liste" };
 
-async function hentFont(sti: string) {
-  const r = await fetch(sti);
-  if (!r.ok) throw new Error(`Fant ikke skrifttypen ${sti}`);
-  return new Uint8Array(await r.arrayBuffer());
-}
-async function bilde(doc: PDFDocument, data: Uint8Array): Promise<PDFImage | null> {
-  try {
-    if (data[0] === 0xff && data[1] === 0xd8) return await doc.embedJpg(data);
-    if (data[0] === 0x89 && data[1] === 0x50) return await doc.embedPng(data);
-  } catch { /* ødelagt bilde: hoppes over */ }
-  return null;
-}
-
-export async function lagBefaringRapport(d: BefaringRapportData, fonter?: { R: Uint8Array; B: Uint8Array }): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
-  const [fR, fB] = fonter ? [fonter.R, fonter.B] : await Promise.all([hentFont("/fonter/Barlow-Regular.ttf"), hentFont("/fonter/Barlow-SemiBold.ttf")]);
-  const R = await doc.embedFont(fR, { subset: true });
-  const B = await doc.embedFont(fB, { subset: true });
+export async function lagBefaringRapport(d: BefaringRapportData, fonter?: Partial<Fonter>): Promise<Uint8Array> {
+  const s = await startRapport({ drakt: d.drakt, logo: d.logo, fonter });
+  const { doc, R, B } = s;
   doc.setTitle(`${d.type} – ${d.tittel}`);
   doc.setAuthor(d.firma);
-  doc.setCreator("ByggLogg");
-  doc.setLanguage("nb-NO");
 
-  let side: PDFPage = doc.addPage([A4.w, A4.h]);
-  let y = A4.h - M;
-  const nySide = () => { side = doc.addPage([A4.w, A4.h]); y = A4.h - M; };
-  const plass = (h: number) => { if (y - h < M + 20) nySide(); };
-  const tekst = (t: string, x: number, str: number, f: PDFFont = R, farge = TEKST) => side.drawText(t, { x, y, size: str, font: f, color: farge });
-  const avsnitt = (t: string, str = 10, f: PDFFont = R, farge = TEKST, inn = 0) => {
-    for (const del of t.split("\n")) for (const l of brytLinjer(del, f, str, B_ - inn)) { plass(str + 4); tekst(l, M + inn, str, f, farge); y -= str + 4; }
-  };
-  const overskrift = (t: string) => { plass(60); y -= 8; tekst(t, M, 15, B, NAVY); y -= 8; side.drawLine({ start: { x: M, y }, end: { x: A4.w - M, y }, thickness: 1, color: NAVY }); y -= 16; };
-
-  // Hode
-  side.drawRectangle({ x: 0, y: A4.h - 120, width: A4.w, height: 120, color: NAVY });
-  side.drawText(d.firma, { x: M, y: A4.h - 44, size: 11, font: B, color: rgb(1, 0.8, 0) });
-  side.drawText(d.type, { x: M, y: A4.h - 74, size: 26, font: B, color: rgb(1, 1, 1) });
-  side.drawText(brytLinjer(d.tittel, R, 12, B_)[0] ?? "", { x: M, y: A4.h - 98, size: 12, font: R, color: rgb(1, 1, 1) });
-  y = A4.h - 150;
-  for (const [k, v] of d.info) {
-    const linjer = brytLinjer(v, R, 10, B_ - 100);
-    plass(linjer.length * 14);
-    tekst(k, M, 10, B, DEMPET);
-    linjer.forEach((l, n) => side.drawText(l, { x: M + 100, y: y - n * 14, size: 10, font: R, color: TEKST }));
-    y -= linjer.length * 14 + 1;
+  const ant = { ok: 0, avvik: 0, na: 0, ubesvart: 0 };
+  for (const p of d.punkter) {
+    if (p.svarType === "ok" || p.svarType === "avvik" || p.svarType === "na") ant[p.svarType]++; else ant.ubesvart++;
   }
+  const sum = sumMengder(d.rom ?? []);
+  const nt = [
+    ...(d.punkter.length ? [{ ikon: "liste", tall: String(d.punkter.length), tekst: "punkter sjekket" }] : []),
+    ...(d.punkter.length ? [{ ikon: ant.avvik ? "varsel" : "sjekk", tall: String(ant.avvik), tekst: ant.avvik === 1 ? "avvik" : "avvik funnet", farge: ant.avvik ? ROD : GRONN }] : []),
+    ...((d.rom?.length ?? 0) ? [{ ikon: "rom", tall: String(d.rom!.length), tekst: d.rom!.length === 1 ? "rom målt" : "rom målt" }] : []),
+    ...(sum.gulv > 0 ? [{ ikon: "linjal", tall: `${(Math.round(sum.gulv * 10) / 10).toLocaleString("nb-NO")} m²`, tekst: "gulvflate" }] : []),
+    ...(d.bilder.length ? [{ ikon: "kamera", tall: String(d.bilder.length), tekst: d.bilder.length === 1 ? "bilde" : "bilder" }] : []),
+  ].slice(0, 4);
+  const forsideBilde = d.bilder.length ? await bilde(doc, d.bilder[0]!.data) : null;
+  const info = d.info.filter(([k]) => k !== "Telefon");
+  const { side: f } = tegnForside(s, {
+    type: d.type, tittel: d.tittel, undertittel: d.info.find(([k]) => k === "Adresse")?.[1],
+    firma: { navn: d.firma, linje: d.firmaLinje }, bilde: forsideBilde, nokkeltall: nt, fakta: info.slice(0, 6),
+  });
 
-  if (d.notat) { overskrift("Notat"); avsnitt(d.notat); }
+  const fl = new Flyt(s);
+  fl.sider.push(f);
+  fl.nySide();
+
+  if (d.notat) { fl.overskrift("Notat fra befaringen", "dokument", 60); fl.boks(d.notat); }
 
   if (d.punkter.length) {
-    overskrift(d.overtakelse ? "Kontroll ved overtakelse" : "Punkter");
+    fl.overskrift(d.overtakelse ? "Kontroll ved overtakelse" : "Sjekkpunkter", "liste", 140);
+    fl.plass(110);
+    smultring(s, fl.side, M + 48, fl.y - 48, 44, [
+      { navn: "OK", verdi: ant.ok, farge: GRONN }, { navn: "Avvik", verdi: ant.avvik, farge: ROD },
+      { navn: "Ikke aktuelt", verdi: ant.na, farge: GRA }, ...(ant.ubesvart ? [{ navn: "Ikke besvart", verdi: ant.ubesvart, farge: LINJE }] : []),
+    ], { tall: String(d.punkter.length), tekst: "punkter" });
+    fl.y -= 112;
     for (const [i, pt] of d.punkter.entries()) {
-      const linjer = brytLinjer(`${i + 1}. ${pt.tekst}`, R, 10, B_ - 90);
-      const ekstra = [pt.maal ? `Mål: ${pt.maal}` : undefined, pt.merknad].filter((x): x is string => !!x).flatMap((x) => brytLinjer(x, R, 9, B_ - 30));
-      plass(linjer.length * 13 + ekstra.length * 12 + 8);
-      linjer.forEach((t, n) => side.drawText(t, { x: M + 4, y: y - n * 13, size: 10, font: R, color: TEKST }));
-      side.drawText(pt.svar, { x: A4.w - M - B.widthOfTextAtSize(pt.svar, 9.5), y, size: 9.5, font: B, color: FARGE[pt.svarType] ?? DEMPET });
-      y -= linjer.length * 13;
-      for (const e of ekstra) { side.drawText(e, { x: M + 16, y, size: 9, font: R, color: DEMPET }); y -= 12; }
-      side.drawLine({ start: { x: M, y: y + 4 }, end: { x: A4.w - M, y: y + 4 }, thickness: 0.3, color: LINJE });
-      y -= 5;
+      const linjer = brytLinjer(`${i + 1}. ${pt.tekst}`, R, 10, BREDDE - 110);
+      const ekstra = [pt.maal ? `Mål: ${pt.maal}` : undefined, pt.merknad].filter((x): x is string => !!x).flatMap((x) => brytLinjer(x, R, 9, BREDDE - 40));
+      fl.plass(linjer.length * 13 + ekstra.length * 12 + 10);
+      const farge = FARGE[pt.svarType] ?? DEMPET;
+      ikon(fl.side, IKON[pt.svarType] ?? "liste", M, fl.y + 9, 11, farge, 2);
+      linjer.forEach((t, n) => fl.side.drawText(t, { x: M + 18, y: fl.y - n * 13, size: 10, font: R, color: TEKST }));
+      const sw = B.widthOfTextAtSize(pt.svar, 8.5) + 14;
+      rundRekt(fl.side, A4.w - M - sw, fl.y - 4, sw, 14, 7, { farge: rgb(1, 1, 1), kant: farge, kantB: 0.8 });
+      fl.side.drawText(pt.svar, { x: A4.w - M - sw + 7, y: fl.y, size: 8.5, font: B, color: farge });
+      fl.y -= linjer.length * 13;
+      for (const e of ekstra) { fl.side.drawText(e, { x: M + 28, y: fl.y, size: 9, font: R, color: DEMPET }); fl.y -= 12; }
+      fl.side.drawLine({ start: { x: M, y: fl.y + 4 }, end: { x: A4.w - M, y: fl.y + 4 }, thickness: 0.3, color: LINJE });
+      fl.y -= 6;
     }
   }
 
   // Rom for rom: mål, mengder og skisse
   if (d.rom?.length) {
-    overskrift("Rom og mål");
-    const SK_B = 150, SK_H = 95;
+    fl.overskrift("Rom og mål", "rom", 120);
+    const SK_B = 160, SK_H = 100;
     for (const r of d.rom) {
       const maal = romMaalTekst(r);
-      const mengder = mengdeLinjer(romMengder(r)).map(([k, v]) => `${k}: ${v}`);
+      const mengder = mengdeLinjer(romMengder(r));
       const notat = (r.notat ?? "").trim();
-      const skisse = romSkisse(r, SK_B - 30, SK_H - 20);
-      const tekstB = B_ - (skisse ? SK_B + 10 : 0);
+      const skisse = romSkisse(r, SK_B - 34, SK_H - 24);
+      const tekstB = BREDDE - (skisse ? SK_B + 20 : 0) - 24;
       const linjer = [
         ...(maal ? brytLinjer(maal, R, 9.5, tekstB) : []),
-        ...mengder.flatMap((x) => brytLinjer(x, R, 9, tekstB)),
         ...(notat ? notat.split("\n").flatMap((x) => brytLinjer(x, R, 9, tekstB)) : []),
       ];
-      const h = Math.max(16 + linjer.length * 12, skisse ? skisse.h + 30 : 0);
-      plass(h + 8);
-      tekst(r.navn, M, 11, B, NAVY);
-      let ly = y - 15;
-      for (const l of linjer) { side.drawText(l, { x: M, y: ly, size: 9, font: R, color: TEKST }); ly -= 12; }
+      const h = Math.max(34 + linjer.length * 12 + Math.ceil(mengder.length / 2) * 13, skisse ? skisse.h + 40 : 0) + 12;
+      fl.plass(h + 8);
+      rundRekt(fl.side, M, fl.y - h + 12, BREDDE, h, 8, { farge: s.hovedLys });
+      fl.side.drawText(r.navn, { x: M + 14, y: fl.y - 6, size: 12, font: B, color: s.hoved });
+      let ly = fl.y - 22;
+      for (const l of linjer) { fl.side.drawText(l, { x: M + 14, y: ly, size: 9.5, font: R, color: TEKST }); ly -= 12; }
+      ly -= 4;
+      mengder.forEach(([k, v], n) => {
+        const kx = M + 14 + (n % 2) * (tekstB / 2);
+        const yy = ly - Math.floor(n / 2) * 13;
+        fl.side.drawText(k, { x: kx, y: yy, size: 8.5, font: R, color: DEMPET });
+        fl.side.drawText(v, { x: kx + tekstB / 2 - 12 - B.widthOfTextAtSize(v, 9), y: yy, size: 9, font: B, color: TEKST });
+      });
       if (skisse) {
-        const x0 = A4.w - M - SK_B + (SK_B - skisse.w) / 2, top = y - 10;
-        side.drawRectangle({ x: x0, y: top - skisse.h, width: skisse.w, height: skisse.h, borderColor: TEKST, borderWidth: 1.2, color: rgb(0.97, 0.96, 0.93) });
-        for (const v of skisse.vinduer) side.drawLine({ start: { x: x0 + v.x, y: top }, end: { x: x0 + v.x + v.w, y: top }, thickness: 3, color: rgb(0.23, 0.56, 0.85) });
+        const x0 = A4.w - M - SK_B + (SK_B - skisse.w) / 2 - 6, top = fl.y - 14;
+        fl.side.drawRectangle({ x: x0, y: top - skisse.h, width: skisse.w, height: skisse.h, borderColor: TEKST, borderWidth: 1.4, color: rgb(1, 1, 1) });
+        for (const v of skisse.vinduer) fl.side.drawLine({ start: { x: x0 + v.x, y: top }, end: { x: x0 + v.x + v.w, y: top }, thickness: 3.5, color: rgb(0.23, 0.56, 0.85) });
         for (const v of skisse.dorer) {
-          side.drawLine({ start: { x: x0 + v.x, y: top - skisse.h }, end: { x: x0 + v.x + v.w, y: top - skisse.h }, thickness: 3, color: rgb(1, 1, 1) });
-          side.drawLine({ start: { x: x0 + v.x, y: top - skisse.h }, end: { x: x0 + v.x + v.w, y: top - skisse.h + v.w }, thickness: 1, color: rgb(0.71, 0.51, 0.16) });
+          fl.side.drawLine({ start: { x: x0 + v.x, y: top - skisse.h }, end: { x: x0 + v.x + v.w, y: top - skisse.h }, thickness: 3.5, color: rgb(1, 1, 1) });
+          fl.side.drawLine({ start: { x: x0 + v.x, y: top - skisse.h }, end: { x: x0 + v.x + v.w, y: top - skisse.h + v.w }, thickness: 1, color: rgb(0.71, 0.51, 0.16) });
         }
         const lt = `${String(r.lengde).replace(".", ",")} m`, bt = `${String(r.bredde).replace(".", ",")} m`;
-        side.drawText(lt, { x: x0 + skisse.w / 2 - R.widthOfTextAtSize(lt, 8) / 2, y: top + 3, size: 8, font: R, color: DEMPET });
-        side.drawText(bt, { x: x0 + skisse.w + 3, y: top - skisse.h / 2 - 3, size: 8, font: R, color: DEMPET });
+        fl.side.drawText(lt, { x: x0 + skisse.w / 2 - R.widthOfTextAtSize(lt, 8) / 2, y: top + 4, size: 8, font: R, color: DEMPET });
+        fl.side.drawText(bt, { x: x0 + skisse.w + 4, y: top - skisse.h / 2 - 3, size: 8, font: R, color: DEMPET });
       }
-      y -= h;
-      side.drawLine({ start: { x: M, y: y + 4 }, end: { x: A4.w - M, y: y + 4 }, thickness: 0.3, color: LINJE });
-      y -= 6;
+      fl.y -= h + 6;
     }
     if (d.rom.length > 1) {
-      const sum = mengdeLinjer(sumMengder(d.rom));
-      if (sum.length) {
-        plass(20 + sum.length * 13);
-        tekst("Totalt for alle rom", M, 11, B, NAVY); y -= 15;
-        for (const [k, v] of sum) { tekst(k, M, 9.5, R, TEKST); side.drawText(v, { x: M + 200, y, size: 9.5, font: B, color: TEKST }); y -= 13; }
+      const s2 = mengdeLinjer(sum);
+      if (s2.length) {
+        fl.plass(80);
+        nokkeltallRad(s, fl.side, fl.y, s2.slice(0, 4).map(([k, v]) => ({ ikon: k.startsWith("Gulv") ? "linjal" : k.startsWith("Vegg") ? "rom" : k.startsWith("Dør") ? "hus" : "graf", tall: v, tekst: `${k} totalt` })));
+        fl.y -= 76;
       }
     }
   }
 
-  // Bilder, to i bredden
-  if (d.bilder.length) {
-    overskrift("Bilder");
-    const bredde = (B_ - 12) / 2;
-    let kol = 0, radHoyde = 0;
-    for (const b of d.bilder) {
-      const img = await bilde(doc, b.data);
-      if (!img) continue;
-      const h = Math.min(200, (img.height / img.width) * bredde);
-      const w = (img.width / img.height) * h;
-      if (kol === 0) { plass(h + 26); radHoyde = 0; }
-      const x = M + kol * (bredde + 12);
-      side.drawImage(img, { x, y: y - h, width: w, height: h });
-      if (b.tekst) side.drawText(brytLinjer(b.tekst, R, 8.5, bredde)[0] ?? "", { x, y: y - h - 11, size: 8.5, font: R, color: DEMPET });
-      radHoyde = Math.max(radHoyde, h + (b.tekst ? 18 : 8));
-      kol = (kol + 1) % 2;
-      if (kol === 0) y -= radHoyde + 8;
-    }
-    if (kol === 1) y -= radHoyde + 8;
-  }
+  if (d.bilder.length) { fl.overskrift("Bilder", "kamera", 210); await fl.bilder(d.bilder); }
 
   // Kundens signatur
   if (d.signatur?.png.startsWith("data:image/png")) {
-    overskrift(d.overtakelse ? "Overtatt av kunden" : "Kundens signatur");
+    fl.overskrift(d.overtakelse ? "Overtatt av kunden" : "Kundens signatur", "signatur", 90);
     try {
       const img = await doc.embedPng(d.signatur.png);
       const h = 50, w = Math.min(200, (img.width / img.height) * h);
-      plass(h + 30);
-      side.drawImage(img, { x: M, y: y - h + 10, width: w, height: h });
-      y -= h + 4;
+      fl.plass(h + 30);
+      fl.side.drawImage(img, { x: M, y: fl.y - h + 10, width: w, height: h });
+      fl.y -= h + 4;
+      fl.side.drawLine({ start: { x: M, y: fl.y + 8 }, end: { x: M + 220, y: fl.y + 8 }, thickness: 0.8, color: TEKST });
     } catch { /* ingen signatur */ }
-    avsnitt(`${d.signatur.navn}${d.signatur.tid ? `, ${d.signatur.tid}` : ""}`, 10, R, DEMPET);
+    fl.avsnitt(`${d.signatur.navn}${d.signatur.tid ? `, ${d.signatur.tid}` : ""}`, 10, R, DEMPET);
   }
 
-  const sider = doc.getPages();
-  sider.forEach((s, n) => {
-    const t = `${d.type} · ${d.tittel} · side ${n + 1} av ${sider.length}`;
-    s.drawText(t.length > 110 ? `${t.slice(0, 107)}…` : t, { x: A4.w / 2 - Math.min(R.widthOfTextAtSize(t, 8), B_) / 2, y: 24, size: 8, font: R, color: DEMPET });
-  });
+  rammer(s, fl.sider, { tittel: d.tittel, type: d.type, bunn: d.bunn ?? d.firma });
   return doc.save();
 }
