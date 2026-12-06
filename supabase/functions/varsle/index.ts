@@ -135,78 +135,134 @@ function endring(fra: number | null | undefined, til: number | null | undefined,
   return `<span style="color:${bra ? GRONN : ROD};font-weight:700">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toLocaleString("nb-NO")} %-poeng</span>`;
 }
 
-function nokkeltall(celler: [string, string, string?][]) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 0;margin:0 -6px"><tr>${celler.map(([l, v, farge]) =>
-    `<td style="background:#F2F4FA;border-radius:10px;padding:12px 12px 10px;vertical-align:top"><div style="font-size:12px;color:${GRA};margin-bottom:4px">${l}</div><div style="font-size:22px;font-weight:800;color:${farge ?? "#111827"};white-space:nowrap">${v}</div></td>`).join("")}</tr></table>`;
+/** ByggLogg-merket (hvitt hus med gul hake), 48 × 48 px, sendes som innebygd bilde */
+const MERKE_PNG = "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";
+
+type Vedlegg = { filename: string; content: string; content_id: string };
+
+/** Firmalogo fra databasen som innebygd bilde (data-URL → base64) */
+function logoVedlegg(dataUrl: string | null | undefined): Vedlegg | null {
+  const m = String(dataUrl ?? "").match(/^data:image\/(png|jpeg|webp);base64,(.+)$/);
+  return m ? { filename: `logo.${m[1] === "jpeg" ? "jpg" : m[1]}`, content: m[2]!, content_id: "firmalogo" } : null;
 }
 
-function seksjon(tittel: string, innhold: string) {
-  return `<tr><td style="padding:18px 24px 4px"><div style="font-size:17px;font-weight:800;color:#111827;margin-bottom:10px">${tittel}</div>${innhold}</td></tr>`;
+/** Liggende stolper for å sammenligne perioder (virker i alle e-postprogram: bare tabeller) */
+function stolper(rader: { navn: string; verdi: number | null; tekst: string; uthev?: boolean }[], farge: string) {
+  const maks = Math.max(...rader.map((r) => r.verdi ?? 0), 1);
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:12px">${rader.filter((r) => r.verdi != null).map((r) => {
+    const w = Math.max(2, Math.round(((r.verdi ?? 0) / maks) * 100));
+    return `<tr>
+      <td style="padding:4px 8px 4px 0;font-size:13px;color:${r.uthev ? "#111827" : GRA};font-weight:${r.uthev ? 700 : 400};white-space:nowrap;width:110px">${r.navn}</td>
+      <td style="padding:4px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#EEF1F7;border-radius:6px"><tr>
+        <td width="${w}%" style="background:${r.uthev ? farge : "#A9B0C2"};height:12px;border-radius:6px;font-size:0;line-height:0">&nbsp;</td>${w < 100 ? `<td style="font-size:0;line-height:0">&nbsp;</td>` : ""}
+      </tr></table></td>
+      <td style="padding:4px 0 4px 10px;font-size:13px;font-weight:700;text-align:right;white-space:nowrap;width:70px">${r.tekst}</td></tr>`;
+  }).join("")}</table>`;
 }
 
-function rapportEpost(i: Innhold, kommentar: string, periode: string, firma: string, lenke: string) {
+/** Delt stolpe: timer på kunde, ikke fakturerbart og interntid, med forklaring */
+function fordeling(deler: { navn: string; verdi: number; farge: string }[]) {
+  const sum = deler.reduce((n, d) => n + d.verdi, 0) || 1;
+  const vis = deler.filter((d) => d.verdi > 0);
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-radius:8px;overflow:hidden;margin-top:12px"><tr>${vis.map((d) =>
+    `<td width="${Math.max(3, Math.round((d.verdi / sum) * 100))}%" style="background:${d.farge};height:16px;font-size:0;line-height:0">&nbsp;</td>`).join("")}</tr></table>
+    <div style="margin-top:8px;font-size:13px;color:#374151">${vis.map((d) => `<span style="display:inline-block;margin-right:14px;white-space:nowrap"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${d.farge};vertical-align:middle"></span>&nbsp;${d.navn} <b>${tt(d.verdi)} t</b></span>`).join("")}</div>`;
+}
+
+function rapportEpost(i: Innhold, kommentar: string, periode: string, firma: string, lenke: string, o: { logo?: Vedlegg | null; logoPlate?: boolean; hoved?: string; aksent?: string } = {}) {
   const mnd = MND[Number(periode.slice(5, 7)) - 1] ?? "", aar = periode.slice(0, 4);
+  const HOVED = /^#[0-9a-f]{6}$/i.test(o.hoved ?? "") ? o.hoved! : BLA;
+  const AKSENT = /^#[0-9a-f]{6}$/i.test(o.aksent ?? "") ? o.aksent! : GUL;
   const fornavn = esc((i.navn ?? "").split(" ")[0] ?? "");
   const deler: string[] = [];
+  const kort = (celler: [string, string, string?][]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:6px 0;margin:0 -6px"><tr>${celler.map(([l, v, farge]) =>
+    `<td style="background:#F3F5FA;border-left:4px solid ${farge ?? HOVED};border-radius:10px;padding:12px 12px 10px;vertical-align:top"><div style="font-size:22px;font-weight:800;color:#111827;white-space:nowrap">${v}</div><div style="font-size:12px;color:${GRA};margin-top:2px">${l}</div></td>`).join("")}</tr></table>`;
+  const sek = (nr: number, tittel: string, innhold: string) => `<tr><td style="padding:22px 24px 4px">
+    <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:6px"><tr>
+      <td style="background:${HOVED};color:#FFFFFF;font-weight:800;font-size:13px;width:28px;height:28px;text-align:center;border-radius:7px">${String(nr).padStart(2, "0")}</td>
+      <td style="padding-left:10px;font-size:18px;font-weight:800;color:#111827">${tittel}</td></tr></table>
+    <div style="height:3px;width:56px;background:${AKSENT};margin:0 0 14px"></div>${innhold}</td></tr>`;
+  let nr = 0;
   if (kommentar.trim()) {
-    deler.push(`<tr><td style="padding:18px 24px 0"><div style="background:#FFF8D6;border-left:4px solid ${GUL};border-radius:8px;padding:14px 16px">
-      <div style="font-size:12px;font-weight:700;color:#7A5B00;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Tilbakemelding på måneden</div>
+    deler.push(`<tr><td style="padding:20px 24px 0"><div style="background:#FFF8D6;border-left:4px solid ${AKSENT};border-radius:10px;padding:14px 16px">
+      <div style="font-size:12px;font-weight:700;color:#7A5B00;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Fra leder</div>
       <div style="font-size:15px;line-height:1.55;color:#1F2937">${esc(kommentar).replace(/\n/g, "<br>")}</div></div></td></tr>`);
   }
   const t = i.timer;
   if (t) {
-    deler.push(seksjon("Timer på kunde og interntid", t.sum === 0 ? `<p style="color:${GRA};margin:0">Ingen timer ført denne måneden.</p>` :
-      nokkeltall([["På kunde", `${tt(t.kunde)} t`, GRONN], ["Interntid", `${tt(t.intern)} t`], ["Andel interntid", pst(t.andelIntern), t.snittAndelIntern != null && t.andelIntern <= t.snittAndelIntern ? GRONN : undefined]]) +
-      `<ul style="margin:12px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:#374151">
-        <li>${tt(t.sum)} timer i alt${t.ikkeFakturerbart ? `, hvorav ${tt(t.ikkeFakturerbart)} t på prosjekt som ikke faktureres` : ""}.</li>
-        ${t.forrige ? `<li>Forrige måned: ${pst(t.forrige.andelIntern)} interntid. ${endring(t.forrige.andelIntern, t.andelIntern, true)}</li>` : ""}
-        <li>Hittil i år: ${pst(t.hittil.andelIntern)} interntid av ${tt(t.hittil.sum)} timer.</li>
-        ${t.snittAndelIntern != null ? `<li>Snitt for snekkerne: ${pst(t.snittAndelIntern)}.${t.andelIntern <= t.snittAndelIntern ? ` <b style="color:${GRONN}">Bedre enn snittet – bra jobba!</b>` : ""}</li>` : ""}
-      </ul>`));
+    const bra = t.snittAndelIntern != null && t.andelIntern <= t.snittAndelIntern;
+    deler.push(sek(++nr, "Timer på kunde og interntid", t.sum === 0 ? `<p style="color:${GRA};margin:0">Ingen timer ført denne måneden.</p>` :
+      kort([["timer i alt", tt(t.sum)], ["timer på kunde", tt(t.kunde), GRONN], ["interntid", pst(t.andelIntern), bra ? GRONN : "#D9851A"]]) +
+      fordeling([{ navn: "På kunde", verdi: t.kunde, farge: GRONN }, { navn: "Ikke fakturerbart", verdi: t.ikkeFakturerbart, farge: "#D9851A" }, { navn: "Interntid", verdi: t.intern, farge: HOVED }]) +
+      `<div style="font-size:13px;font-weight:700;margin-top:16px">Andel interntid <span style="font-weight:400;color:${GRA}">(lavere er bedre)</span></div>` +
+      stolper([
+        { navn: "Denne måneden", verdi: t.andelIntern, tekst: pst(t.andelIntern), uthev: true },
+        { navn: "Forrige måned", verdi: t.forrige?.andelIntern ?? null, tekst: pst(t.forrige?.andelIntern) },
+        { navn: "Hittil i år", verdi: t.hittil.andelIntern, tekst: pst(t.hittil.andelIntern) },
+        { navn: "Snitt snekkerne", verdi: t.snittAndelIntern, tekst: pst(t.snittAndelIntern) },
+      ], bra ? GRONN : "#D9851A") +
+      (t.snittAndelIntern != null ? `<div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:${bra ? "#E8F5EC" : "#FDF3E4"};font-size:14px;color:#1F2937">${bra ? "Du ligger bedre enn snittet – bra jobba!" : "Lavere interntid betyr flere timer som kan faktureres."}</div>` : "")));
   }
   if (i.totalt || i.dg) {
-    if (i.ikkeSelger) deler.push(seksjon("Salg", `<p style="color:${GRA};margin:0">Fant deg ikke som selger i Visma, så salget er tomt.</p>`));
+    if (i.ikkeSelger) deler.push(sek(++nr, "Salg", `<p style="color:${GRA};margin:0">Fant deg ikke som selger i Visma, så salget er tomt.</p>`));
     else {
       const T = i.totalt;
-      if (T) deler.push(seksjon(`Ditt salg i ${mnd}`, nokkeltall([["Salg", kr(T.mnd.omsetning)], ["Dekningsbidrag", kr(T.mnd.db)], ["DG", pst(T.mnd.dg), BLA]]) +
-        `<ul style="margin:12px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:#374151">
-          <li>Forrige måned: ${pst(T.forrige.dg)} DG på ${kr(T.forrige.omsetning)}. ${endring(T.forrige.dg, T.mnd.dg)}</li>
-          <li>Hittil i år: <b>${pst(T.hittil.dg)}</b> DG på ${kr(T.hittil.omsetning)}.</li>
-          ${T.ifjor.omsetning ? `<li>Samme måned i fjor: ${pst(T.ifjor.dg)} DG på ${kr(T.ifjor.omsetning)}.</li>` : ""}
-        </ul>`));
+      if (T) deler.push(sek(++nr, `Ditt salg i ${mnd}`, kort([["salg (eks. mva)", kr(T.mnd.omsetning)], ["dekningsbidrag", kr(T.mnd.db)], ["DG", pst(T.mnd.dg), GRONN]]) +
+        `<div style="font-size:13px;font-weight:700;margin-top:16px">DG ${endring(T.forrige.dg, T.mnd.dg)}</div>` +
+        stolper([
+          { navn: "Denne måneden", verdi: T.mnd.dg, tekst: pst(T.mnd.dg), uthev: true },
+          { navn: "Forrige måned", verdi: T.forrige.dg, tekst: pst(T.forrige.dg) },
+          { navn: "Hittil i år", verdi: T.hittil.dg, tekst: pst(T.hittil.dg) },
+          ...(T.ifjor.omsetning ? [{ navn: "Samme mnd i fjor", verdi: T.ifjor.dg, tekst: pst(T.ifjor.dg) }] : []),
+        ], GRONN) +
+        `<div style="font-size:13px;font-weight:700;margin-top:16px">Salg</div>` +
+        stolper([
+          { navn: "Denne måneden", verdi: T.mnd.omsetning, tekst: kr(T.mnd.omsetning), uthev: true },
+          { navn: "Forrige måned", verdi: T.forrige.omsetning, tekst: kr(T.forrige.omsetning) },
+          ...(T.ifjor.omsetning ? [{ navn: "Samme mnd i fjor", verdi: T.ifjor.omsetning, tekst: kr(T.ifjor.omsetning) }] : []),
+        ], HOVED)));
       if (i.dg?.length) {
         const rad = (k: DgDel) => `<tr>
-          <td style="padding:9px 8px;border-bottom:1px solid #E5E7EB;font-weight:700">${esc(k.navn)}</td>
-          <td style="padding:9px 8px;border-bottom:1px solid #E5E7EB;text-align:right;white-space:nowrap">${k.mnd.omsetning ? kr(k.mnd.omsetning) : "–"}</td>
-          <td style="padding:9px 8px;border-bottom:1px solid #E5E7EB;text-align:right;font-weight:800;color:${BLA}">${pst(k.mnd.dg)}</td>
-          <td style="padding:9px 8px;border-bottom:1px solid #E5E7EB;text-align:right;color:${GRA};white-space:nowrap">${pst(k.hittil.dg)}</td></tr>`;
-        deler.push(seksjon("Vinduer, dører og takplater", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;color:#111827">
-          <tr><th align="left" style="padding:6px 8px;font-size:12px;color:${GRA};border-bottom:2px solid #D1D5DB">Kategori</th><th align="right" style="padding:6px 8px;font-size:12px;color:${GRA};border-bottom:2px solid #D1D5DB">Salg</th><th align="right" style="padding:6px 8px;font-size:12px;color:${GRA};border-bottom:2px solid #D1D5DB">DG</th><th align="right" style="padding:6px 8px;font-size:12px;color:${GRA};border-bottom:2px solid #D1D5DB">Hittil i år</th></tr>
+          <td style="padding:10px 8px;border-bottom:1px solid #E5E7EB;font-weight:700">${esc(k.navn)}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #E5E7EB;text-align:right;white-space:nowrap">${k.mnd.omsetning ? kr(k.mnd.omsetning) : "–"}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #E5E7EB;text-align:right;font-weight:800;color:${GRONN}">${pst(k.mnd.dg)}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #E5E7EB;text-align:right;color:${GRA};white-space:nowrap">${pst(k.hittil.dg)}</td></tr>`;
+        deler.push(sek(++nr, "Vinduer, dører og takplater", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;color:#111827">
+          <tr style="background:${HOVED}"><th align="left" style="padding:8px;font-size:12px;color:#FFFFFF;border-radius:6px 0 0 0">Kategori</th><th align="right" style="padding:8px;font-size:12px;color:#FFFFFF">Salg</th><th align="right" style="padding:8px;font-size:12px;color:#FFFFFF">DG</th><th align="right" style="padding:8px;font-size:12px;color:#FFFFFF;border-radius:0 6px 0 0">Hittil i år</th></tr>
           ${i.dg.map(rad).join("")}</table>
-          <p style="font-size:12px;color:${GRA};margin:8px 0 0">Kategoriene er med i totalen over. DG = dekningsbidrag delt på fakturert salg eks. mva, avstemt mot regnskapet.</p>`));
+          <p style="font-size:12px;color:${GRA};margin:8px 0 0">Kategoriene er med i totalen over. DG = dekningsbidrag delt på fakturert salg eks. mva.</p>`));
       }
     }
   }
-  const html = `<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Månedsrapport</title></head>
+  const logoHtml = o.logo
+    ? `<img src="cid:firmalogo" alt="${esc(firma)}" height="40" style="display:block;height:40px;max-width:170px;border:0;${o.logoPlate ? "background:#FFFFFF;padding:5px 7px;border-radius:7px;" : ""}">`
+    : `<div style="font-size:16px;font-weight:800;color:#FFFFFF">${esc(firma)}</div>`;
+  const html = `<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Månedsrapport</title></head>
 <body style="margin:0;padding:0;background:#E9ECF5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E9ECF5"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(10,30,190,.10)">
-  <tr><td style="background:${BLA};padding:22px 24px 18px;color:#FFFFFF">
-    <div style="font-size:13px;font-weight:700;color:${GUL};letter-spacing:.02em">${esc(firma)}</div>
-    <div style="font-size:26px;font-weight:900;margin-top:4px">Din månedsrapport</div>
-    <div style="font-size:16px;opacity:.9;margin-top:2px;text-transform:capitalize">${mnd} ${aar}</div>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(10,30,90,.12)">
+  <tr><td style="background:${HOVED};padding:20px 24px 26px;color:#FFFFFF">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td valign="middle">${logoHtml}</td>
+      <td valign="middle" align="right" style="white-space:nowrap"><img src="cid:bygglogg" alt="" width="22" height="22" style="vertical-align:middle;border:0"> <span style="font-size:15px;font-weight:900;font-style:italic;vertical-align:middle;color:#FFFFFF">ByggLogg</span></td>
+    </tr></table>
+    <div style="margin-top:22px"><span style="display:inline-block;background:${AKSENT};color:${HOVED};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 11px;border-radius:999px">Din månedsrapport</span></div>
+    <div style="font-size:34px;line-height:1.1;font-weight:900;font-style:italic;margin-top:10px;text-transform:capitalize">${mnd} ${aar}</div>
+    <div style="font-size:16px;opacity:.85;margin-top:4px">${esc(i.navn ?? "")}</div>
   </td></tr>
-  <tr><td style="height:6px;background:repeating-linear-gradient(90deg,${GUL} 0 18px,#E5B800 18px 20px)"></td></tr>
-  <tr><td style="padding:20px 24px 0;font-size:16px;line-height:1.5">Hei ${fornavn}! Her er tallene dine for ${mnd}.</td></tr>
+  <tr><td style="height:8px;background:${AKSENT};font-size:0;line-height:0">&nbsp;</td></tr>
+  <tr><td style="padding:22px 24px 0;font-size:16px;line-height:1.5">Hei ${fornavn}! Her er tallene dine for ${mnd}.</td></tr>
   ${deler.join("")}
-  <tr><td align="center" style="padding:24px">
-    <a href="${lenke}" style="display:inline-block;background:${GUL};color:#1A1400;font-weight:800;font-size:15px;text-decoration:none;padding:13px 22px;border-radius:10px">Åpne rapporten i ByggLogg</a>
+  <tr><td align="center" style="padding:26px 24px 22px">
+    <a href="${lenke}" style="display:inline-block;background:${HOVED};color:#FFFFFF;font-weight:800;font-size:15px;text-decoration:none;padding:14px 24px;border-radius:10px">Åpne rapporten i ByggLogg</a>
+    <div style="font-size:12px;color:${GRA};margin-top:8px">Der kan du også laste den ned som PDF.</div>
   </td></tr>
   <tr><td style="padding:14px 24px 22px;border-top:1px solid #E5E7EB;font-size:12px;color:${GRA};line-height:1.5">
-    Rapporten er bare for deg. Leder ser når du har lest den i appen.<br>Sendt fra ByggLogg for ${esc(firma)}.
+    Rapporten er bare for deg. Leder ser når du har lest den i appen.<br>Laget med ByggLogg for ${esc(firma)}.
   </td></tr>
 </table></td></tr></table></body></html>`;
-  return { emne: `Din månedsrapport for ${mnd} ${aar}`, html };
+  const vedlegg: Vedlegg[] = [{ filename: "bygglogg.png", content: MERKE_PNG, content_id: "bygglogg" }, ...(o.logo ? [o.logo] : [])];
+  return { emne: `Din månedsrapport for ${mnd} ${aar}`, html, vedlegg };
 }
 
 Deno.serve(async (req) => {
@@ -243,13 +299,16 @@ Deno.serve(async (req) => {
     // Merk som sendt først, så samme rapport ikke går ut to ganger om kallet gjentas
     const { data: merket } = await sb.from("personrapporter").update({ epost_sendt: new Date().toISOString() }).eq("id", r.id).is("epost_sendt", null).select("id");
     if (!merket?.length) return new Response("allerede sendt");
-    const { data: b } = await sb.from("bedrifter").select("navn").eq("id", r.bedrift_id).maybeSingle();
-    const p = rapportEpost(r.innhold as Innhold, String(r.kommentar ?? ""), String(r.periode), b?.navn ?? "", `${APP_URL}#rapporter`);
+    const { data: b } = await sb.from("bedrifter").select("navn, logo, logo_mork, drakt").eq("id", r.bedrift_id).maybeSingle();
+    const logo = logoVedlegg(b?.logo_mork) ?? logoVedlegg(b?.logo);
+    const drakt = (b?.drakt ?? {}) as { hoved?: string; aksent?: string };
+    const p = rapportEpost(r.innhold as Innhold, String(r.kommentar ?? ""), String(r.periode), b?.navn ?? "", `${APP_URL}#rapporter`,
+      { logo, logoPlate: !logoVedlegg(b?.logo_mork) && !!logo, hoved: drakt.hoved, aksent: drakt.aksent });
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: FRA, to: [epost], subject: p.emne, html: p.html }),
+        body: JSON.stringify({ from: FRA, to: [epost], subject: p.emne, html: p.html, attachments: p.vedlegg }),
       });
       if (!res.ok) throw new Error(`Resend svarte ${res.status}: ${await res.text()}`);
     } catch (e) {
