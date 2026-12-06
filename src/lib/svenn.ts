@@ -43,7 +43,13 @@ const kolonne = (ref: string) => { let n = 0; for (const c of ref.replace(/\d+$/
 export async function lesXlsx(buf: ArrayBuffer): Promise<Celle[][]> {
   const sst = await pakkUt(buf, "xl/sharedStrings.xml");
   const delt = sst ? [...sst.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => [...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => xmlTekst(t[1])).join("")) : [];
-  const ark = await pakkUt(buf, "xl/worksheets/sheet1.xml");
+  // Første ark i arbeidsboka (rekkefølgen i workbook.xml), ikke nødvendigvis sheet1.xml
+  let sti = "xl/worksheets/sheet1.xml";
+  const wb = await pakkUt(buf, "xl/workbook.xml"), rels = await pakkUt(buf, "xl/_rels/workbook.xml.rels");
+  const rid = wb?.match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1];
+  const mal = rid && rels ? [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${rid}"`))?.match(/Target="([^"]+)"/)?.[1] : null;
+  if (mal) sti = mal.startsWith("/") ? mal.slice(1) : `xl/${mal.replace(/^\.\//, "")}`;
+  const ark = (await pakkUt(buf, sti)) ?? (await pakkUt(buf, "xl/worksheets/sheet1.xml"));
   if (!ark) throw new Error("Fant ikke noe ark i Excel-fila.");
   const rader: Celle[][] = [];
   for (const r of ark.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {

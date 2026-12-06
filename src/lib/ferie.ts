@@ -122,6 +122,8 @@ export interface Data {
   fakturerteTimer?: FakturertTime[];
   /** Ordrer på prosjektene (bare leder), firmaets eget kundenummer og timepris for fastprisberegning */
   ordrer?: ProsjektOrdreKort[];
+  /** Prosjektlista i Excel som prosjektlederen fører (lastet opp i «Timer i pipen») */
+  prosjektliste?: import("./prosjektliste").Prosjektliste | null;
   egetKundenr?: number | null;
   timepris?: number | null;
 }

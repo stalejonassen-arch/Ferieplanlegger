@@ -7,7 +7,7 @@ export interface FakturertTime {
 }
 
 /** Ordre på et prosjekt (fra Visma) */
-export interface ProsjektOrdreKort { prosjekt_id: string; kunde_nr: number | null; transaksjonstype: number; ordretype: number; fakturert: number; kostnad: number; ordredato: string | null; ferdig: string | null }
+export interface ProsjektOrdreKort { visma_ordrenr?: number; prosjekt_id: string; kunde_nr: number | null; transaksjonstype: number; ordretype: number; fakturert: number; kostnad: number; ordredato: string | null; ferdig: string | null }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 

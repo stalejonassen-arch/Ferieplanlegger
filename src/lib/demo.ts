@@ -969,6 +969,7 @@ export function demoApi(): Api {
       if (g) Object.assign(g, f); else liste.push({ ...f, id: nyId() });
       endret();
     },
+    async lagreProsjektliste(filnavn, rader) { d.prosjektliste = { filnavn, rader, oppdatert: new Date().toISOString() }; endret(); },
     async slettFinansiering(id) { d.finansiering = (d.finansiering ?? []).filter((x) => x.id !== id); endret(); },
     async slettKampanje(id) { d.kampanjer = (d.kampanjer ?? []).filter((x) => x.id !== id); endret(); },
     async lagrePush() { /* ikke i demo */ },
