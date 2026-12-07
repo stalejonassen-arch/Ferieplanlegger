@@ -140,9 +140,9 @@ const MERKE_PNG = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAF/UlEQVR42u2aX
 
 type Vedlegg = { filename: string; content: string; content_id: string };
 
-/** Firmalogo fra databasen som innebygd bilde (data-URL → base64) */
+/** Firmalogo fra databasen som innebygd bilde (data-URL → base64). WebP tas ikke med: Outlook viser det ikke */
 function logoVedlegg(dataUrl: string | null | undefined): Vedlegg | null {
-  const m = String(dataUrl ?? "").match(/^data:image\/(png|jpeg|webp);base64,(.+)$/);
+  const m = String(dataUrl ?? "").match(/^data:image\/(png|jpeg);base64,(.+)$/);
   return m ? { filename: `logo.${m[1] === "jpeg" ? "jpg" : m[1]}`, content: m[2]!, content_id: "firmalogo" } : null;
 }
 
