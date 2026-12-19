@@ -88,6 +88,8 @@ export interface Data {
   maalOmsetning?: number | null;
   /** Kampanjer fra Byggfag (DM) */
   kampanjer?: Kampanje[];
+  /** Leasing og lån på biler og maskiner (bare leder) */
+  finansiering?: import("./finansiering").Finansiering[];
   /** Arbeidsplan og materialliste (alle i bedriften ser dem) */
   oppgaver?: import("./plan").Oppgave[];
   leveranser?: import("./plan").Leveranse[];
@@ -125,6 +127,8 @@ export interface Data {
   fakturerteTimer?: FakturertTime[];
   /** Ordrer på prosjektene (bare leder), firmaets eget kundenummer og timepris for fastprisberegning */
   ordrer?: ProsjektOrdreKort[];
+  /** Prosjektlista i Excel som prosjektlederen fører (lastet opp i «Timer i pipen») */
+  prosjektliste?: import("./prosjektliste").Prosjektliste | null;
   egetKundenr?: number | null;
   timepris?: number | null;
 }

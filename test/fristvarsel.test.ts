@@ -90,7 +90,7 @@ describe("Fristvarsler", () => {
     expect(f).toContain('from "../../../src/lib/fristvarsel.ts"');
     expect(f).toContain('jobb") === "frister"');
     expect(f).toMatch(/push_logg"\)\.insert\(v\.logg\)/);
-    const m = readFileSync("supabase/migrations/0086_kontrakt.sql", "utf8");
+    const m = readFileSync("supabase/migrations/0087_kontrakt.sql", "utf8");
     expect(m).toContain("paaminnelse?jobb=frister");
   });
 });

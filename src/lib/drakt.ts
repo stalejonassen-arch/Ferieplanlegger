@@ -157,10 +157,11 @@ function lastBilde(fil: Blob): Promise<HTMLImageElement> {
   });
 }
 
+/** PNG (eller JPG uten gjennomsiktighet hvis PNG blir for stor) – WebP vises ikke i Outlook og flere e-postprogram */
 function tilDataUrl(c: HTMLCanvasElement, alfa: boolean): string {
-  const w = c.toDataURL("image/webp", 0.92);
-  if (w.startsWith("data:image/webp")) return w;
-  return alfa ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.9);
+  const p = c.toDataURL("image/png");
+  if (alfa || p.length <= MAKS_TEGN) return p;
+  return c.toDataURL("image/jpeg", 0.9);
 }
 
 /** Bakgrunnsfargen hvis alle fire hjørner har samme, heldekkende farge */

@@ -206,7 +206,8 @@ export function BefaringSkjema({ b, lukk }: { b: Befaring; lukk: () => void }) {
         try { const r = await fetch(urler[x.sti] ?? x.sti); if (r.ok) data.push({ data: new Uint8Array(await r.arrayBuffer()), tekst: x.tekst || undefined }); } catch { /* hoppes over */ }
       }
       const { befaringData, lagBefaringRapport } = await import("../lib/befaringRapport");
-      const pdf = await lagBefaringRapport(befaringData(d, e, data));
+      const { firmaLogo } = await import("../lib/pdfStil");
+      const pdf = await lagBefaringRapport({ ...befaringData(d, e, data), logo: await firmaLogo(d) });
       const u = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
       const a = document.createElement("a"); a.href = u; a.download = `${BEFARING_TYPE[e.type]} ${e.tittel} ${e.dato}.pdf`.replace(/\s+/g, " ").replace(/[\\/:*?"<>|]/g, "-"); a.click();
       setTimeout(() => URL.revokeObjectURL(u), 60000);

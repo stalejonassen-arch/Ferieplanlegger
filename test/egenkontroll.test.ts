@@ -7,6 +7,7 @@ import { lagEgenkontrollRapport, type EgenkontrollData } from "../src/lib/egenko
 const fonter = {
   R: new Uint8Array(readFileSync("public/fonter/Barlow-Regular.ttf")),
   B: new Uint8Array(readFileSync("public/fonter/Barlow-SemiBold.ttf")),
+  T: new Uint8Array(readFileSync("public/fonter/BarlowCondensed-ExtraBoldItalic.ttf")),
 };
 
 const liste = (x: Partial<Sjekkliste>): Sjekkliste => ({ id: "s", prosjekt_id: "p", navn: "L", mal: "", punkter: [], status: "pagaar", opprettet_av: null,

@@ -79,6 +79,8 @@ export interface Api {
   /** Leder: personlige månedsrapporter (lagres og publiseres samlet) */
   lagrePersonrapporter(r: { ansatt_id: string; periode: string; innhold: import("./personrapport").Innhold; kommentar: string; publiser: boolean }[]): Promise<void>;
   slettPersonrapport(id: string): Promise<void>;
+  /** Leder: send en publisert rapport på e-post på nytt */
+  sendPersonrapportEpost(id: string): Promise<void>;
   markerPersonrapportLest(id: string): Promise<void>;
   lagreDgKategorier(k: import("./dg").DgKategori[]): Promise<void>;
   /** Leder: hvilke ansatte som har slått på push-varsler */
@@ -163,6 +165,11 @@ export interface Api {
   /** Leder: lagre kampanje (DM). nyeSider legges til bak eksisterende, fjern = stier som tas bort. */
   lagreKampanje(k: Partial<Kampanje> & { tittel: string; fra: string; til: string }, nyeSider?: Blob[], fjern?: string[]): Promise<void>;
   slettKampanje(id: string, sider: string[]): Promise<void>;
+  /** Leder: lagre / slette leasing- eller låneavtale på bil og maskin */
+  lagreFinansiering(f: import("./finansiering").NyFinansiering): Promise<void>;
+  slettFinansiering(id: string): Promise<void>;
+  /** Leder/prosjektleder: last opp prosjektlista (Excel) – erstatter den forrige */
+  lagreProsjektliste(filnavn: string, rader: import("./prosjektliste").ListeRad[]): Promise<void>;
   /** Push-varsler: meld på/av denne enheten */
   lagrePush(endpoint: string, p256dh: string, auth: string): Promise<void>;
   slettPush(endpoint: string): Promise<void>;
@@ -319,7 +326,7 @@ function supabaseApi(sb: SupabaseClient): Api {
     async loggUt() { await sb.auth.signOut(); },
     async hent() {
       const fraDato = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10);
-      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, kontrakter, kFrister, nsSaker, nsVarsler] = await Promise.all([
+      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, finans, pliste, kontrakter, kFrister, nsSaker, nsVarsler] = await Promise.all([
         sb.from("avdelinger").select("*").order("rekkefolge"),
         sb.from("ansatte").select("*"),
         sb.from("ferieaar").select("*"),
@@ -356,6 +363,8 @@ function supabaseApi(sb: SupabaseClient): Api {
         sb.from("sjekkliste_maler").select("*").order("navn").limit(1000),
         alle(() => sb.from("befaringer").select("*").order("dato", { ascending: false }).order("id"), 5000),
         alle(() => sb.from("timer_overstyring").select("ansatt_id, dato, normal, ot50, ot100, lunsjtrekk, grunn, endret_av, endret").gte("dato", fraDato).order("dato").order("ansatt_id"), 20000),
+        sb.from("finansiering").select("id, kreditor, avtalenr, type, objekt, regnr, startdato, sluttdato, terminbelop, mva, merknad").order("sluttdato"),
+        sb.from("prosjektliste").select("filnavn, rader, oppdatert").limit(1),
         // ByggLogg Kontrakt (tomme lister hvis databasen ikke har tabellene ennå)
         alle(() => sb.from("kontrakter").select("*").order("opprettet").order("id"), 5000),
         alle(() => sb.from("kontrakt_frister").select("*").order("dato").order("id"), 20000),
@@ -384,6 +393,9 @@ function supabaseApi(sb: SupabaseClient): Api {
         omsetning: omsetning.error ? [] : (omsetning.data as any[]).map((x) => ({ ...x, belop: Number(x.belop) })),
         maalOmsetning: b0.maal_omsetning_aar == null ? null : Number(b0.maal_omsetning_aar),
         kampanjer: kampanjer.error ? [] : kampanjer.data,
+        // Tom liste hvis tabellen ikke finnes ennå, eller for ansatte som ikke er leder
+        prosjektliste: pliste.error || !(pliste.data as any[])?.length ? null : (pliste.data as any[])[0],
+        finansiering: finans.error ? [] : (finans.data as any[]).map((x) => ({ ...x, terminbelop: Number(x.terminbelop) })),
         // Tomme lister hvis databasen ikke har arbeidsplanen ennå
         oppgaver: oppgaver.error ? [] : oppgaver.data,
         leveranser: leveranser.error ? [] : leveranser.data,
@@ -732,6 +744,7 @@ function supabaseApi(sb: SupabaseClient): Api {
       if (rader.length) ok(await sb.from("personrapporter").upsert(rader, { onConflict: "ansatt_id,periode" }));
     },
     async slettPersonrapport(id) { ok(await sb.from("personrapporter").delete().eq("id", id)); },
+    async sendPersonrapportEpost(id) { ok(await sb.rpc("send_personrapport_epost", { r: id })); },
     async markerPersonrapportLest(id) { ok(await sb.rpc("marker_personrapport_lest", { r: id })); },
     async lagreDgKategorier(k) { ok(await sb.rpc("lagre_dg_kategorier", { k })); },
     async ansatteMedPush() { const r = await sb.rpc("ansatte_med_push"); return r.error ? [] : (r.data as string[]); },
@@ -878,6 +891,15 @@ function supabaseApi(sb: SupabaseClient): Api {
         throw e;
       }
       if (fjern.length) await sb.storage.from("bilder").remove(fjern);
+    },
+    async lagreFinansiering(f) {
+      const { id, ...rad } = f;
+      ok(id ? await sb.from("finansiering").update(rad).eq("id", id) : await sb.from("finansiering").insert(rad));
+    },
+    async slettFinansiering(id) { ok(await sb.from("finansiering").delete().eq("id", id)); },
+    async lagreProsjektliste(filnavn, rader) {
+      const { data } = await sb.auth.getUser();
+      ok(await sb.from("prosjektliste").upsert({ filnavn, rader, oppdatert: new Date().toISOString(), lastet_av: data.user?.email ?? "" }, { onConflict: "bedrift_id" }));
     },
     async slettKampanje(id, sider) {
       ok(await sb.from("kampanjer").delete().eq("id", id));

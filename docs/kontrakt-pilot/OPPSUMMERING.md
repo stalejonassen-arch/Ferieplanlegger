@@ -30,7 +30,7 @@ Ingen feil i nettleserkonsollen under gjennomgangen.
 
 ## Må godkjennes før drift
 
-1. **Migrering `0086_kontrakt.sql`** – ikke kjørt mot databasen. Den lager tabellene `kontrakter`, `kontrakt_frister`, `ns_saker` og `ns_varsler` med tilgangsregler, legger `sak_id` på `tillegg`, `timer` og `bilder`, legger `bh_ref` på `tillegg` med ny `tillegg_vakt` (byggherren godkjenner på NS-prosjekter), og setter opp pg_cron-jobben `frist-varsel` (kl. 07 norsk tid). Bør kjøres på en kopi/gren av databasen først, med tilgangstestene i `test/database.test.ts`.
+1. **Migrering `0087_kontrakt.sql`** – ikke kjørt mot databasen. Den lager tabellene `kontrakter`, `kontrakt_frister`, `ns_saker` og `ns_varsler` med tilgangsregler, legger `sak_id` på `tillegg`, `timer` og `bilder`, legger `bh_ref` på `tillegg` med ny `tillegg_vakt` (byggherren godkjenner på NS-prosjekter), og setter opp pg_cron-jobben `frist-varsel` (kl. 07 norsk tid). Bør kjøres på en kopi/gren av databasen først, med tilgangstestene i `test/database.test.ts`.
 2. **Deploy av `supabase/functions/paaminnelse`** – ikke deployet. Ny jobb `?jobb=frister` sender push til prosjektleder og purring til daglig leder. Kjør gjerne `?jobb=frister&test=1` mot drift først: den viser hva som ville blitt sendt, uten å sende.
 3. **E-postsending av varsler til byggherren** – ikke bygget. Prosjektleder laster ned PDF-en (eller kopierer teksten), sender selv og trykker «Marker som sendt». Før appen kan sende selv trengs avsenderadresse og et eget ja fra Ståle.
 4. **Malene for krav og forbehold** – varselmalen er godkjent av Ståle. Malene for krav og forbehold er skrevet i samme stil og bør leses (gjerne av advokat) før de brukes mot byggherren.

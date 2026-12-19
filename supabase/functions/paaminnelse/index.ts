@@ -1,6 +1,6 @@
 // Påminnelser. To jobber i samme funksjon:
 //  * ?jobb=frister – ByggLogg Kontrakt: push om NS-frister (snart, i dag, passert) til prosjektleder, og purring
-//    til daglig leder når fristen er passert. Kjøres av pg_cron hver morgen (0086_kontrakt.sql). Reglene ligger i
+//    til daglig leder når fristen er passert. Kjøres av pg_cron hver morgen (0087_kontrakt.sql). Reglene ligger i
 //    src/lib/fristvarsel.ts (samme fristmotor som appen). ?jobb=frister&test=1 viser hva som ville blitt sendt,
 //    uten å sende eller logge noe.
 //  * ellers – påminnelse om hovedferie. Kjøres av pg_cron 1. mars, 1. april og 1. mai.

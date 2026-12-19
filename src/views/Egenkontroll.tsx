@@ -203,7 +203,8 @@ export function Sjekklister({ p }: { p: Prosjekt }) {
     setPdfFeil(""); setLager(true);
     try {
       const { egenkontrollData, lagEgenkontrollRapport } = await import("../lib/egenkontrollRapport");
-      const data = await lagEgenkontrollRapport(egenkontrollData(d, p, meg.navn, idag));
+      const { firmaLogo } = await import("../lib/pdfStil");
+      const data = await lagEgenkontrollRapport({ ...egenkontrollData(d, p, meg.navn, idag), logo: await firmaLogo(d) });
       const u = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/pdf" }));
       const a = document.createElement("a"); a.href = u; a.download = `Egenkontroll ${p.visma_nr ?? ""} ${p.navn}.pdf`.replace(/\s+/g, " ").replace(/[\\/:*?"<>|]/g, "-"); a.click();
       setTimeout(() => URL.revokeObjectURL(u), 60000);

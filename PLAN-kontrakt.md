@@ -14,7 +14,7 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 
 ## Steg
 
-- [x] 1. Database: `0086_kontrakt.sql` (kontrakter, kontraktsfrister, NS-saker, varsler, kobling fra tillegg og timer) med tilgangstester.
+- [x] 1. Database: `0087_kontrakt.sql` (kontrakter, kontraktsfrister, NS-saker, varsler, kobling fra tillegg og timer) med tilgangstester.
 - [x] 2. Regler og fristmotor: `src/lib/ns.ts` med tester (`test/ns.test.ts`).
 - [x] 3. API og demo: typer og kall i `src/lib/api.ts`, og et demoprosjekt med NS 8405-kontrakt, saker og varsler i `src/lib/demo.ts`.
 - [x] 4. Modul «Kontrakt» i `moduler.ts`, av som standard (slås på per bedrift under Oppsett).

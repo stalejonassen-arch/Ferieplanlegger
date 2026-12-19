@@ -118,7 +118,7 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
 }
 
 // ---------------------------------------------------------------------------
-// Radene slik de ligger i databasen (0086_kontrakt.sql)
+// Radene slik de ligger i databasen (0087_kontrakt.sql)
 // ---------------------------------------------------------------------------
 export type FristType = "delfrist" | "sluttfrist" | "ettaarsbefaring" | "garanti" | "annet";
 export type VarselType = Varsel["type"];
