@@ -1445,6 +1445,21 @@ export const EN_TEKST: Record<string, string> = {
 "Ingen frister de neste 14 dagene.": "No deadlines in the next 14 days.",
 "Ingen frister som haster.": "No urgent deadlines.",
 "Send sluttoppstilling med alle krav og forbehold": "Send the final account with all claims and reservations",
+// Kontrakt: «Kan gi krav?»
+"Kan gi krav?": "Possible claim?",
+"Opprett sak": "Create case",
+"Ikke relevant": "Not relevant",
+"Timeføring": "Time entry",
+"Forslaget er fjernet": "The suggestion was removed",
+"Saken er opprettet. Vurder den og varsle byggherren.": "The case was created. Assess it and notify the client.",
+"Varsle i dag": "Notify today",
+"Varsle innen i morgen": "Notify by tomorrow",
+"Arbeid utenfor beskrivelsen": "Work outside the description",
+"Endring": "Change",
+"Manglende eller feil underlag": "Missing or wrong documents",
+"Venting og hindringer": "Waiting and obstacles",
+"Uforutsette forhold": "Unforeseen conditions",
+"1 forslag er merket ikke relevant.": "1 suggestion is marked not relevant.",
 // Kontrakt: økonomi og signaler
 "Økonomi og signaler": "Finances and signals",
 "Kontraktsverdi": "Contract value",
@@ -1464,6 +1479,11 @@ export const EN_TEKST: Record<string, string> = {
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Check whether an extension of time has been claimed for the delay.",
 };
 export const EN_MALER: [string, string][] = [
+["^Varsle innen (.+)$", "Notify by $1"],
+["^Varslingsfristen gikk ut (.+)$", "The notice deadline passed $1"],
+["^ · forslag: (.+)$", " · suggestion: $1"],
+["^(\\d+) forslag er merket ikke relevant\\.$", "$1 suggestions are marked not relevant."],
+["^Appen har lest dagbok, avvik og timeføringer de siste (\\d+) dagene og funnet noe som kan gi krav på tid eller penger, men som ikke er meldt som sak\\. Vurder hver av dem – fristen for å varsle byggherren går fra den dagen det skjedde\\.$", "The app has read the site diary, deviations and time entries for the last $1 days and found things that may give a claim for time or money but are not reported as a case. Assess each one – the deadline to notify the client runs from the day it happened."],
 ["^([\\d,]+) t over kalkylen$", "$1 h over the estimate"],
 ["^(\\d+) % av timene er brukt$", "$1 % of the hours used"],
 ["^([\\d,]+) t igjen av kalkylen med godkjente tillegg\\.$", "$1 h left of the estimate incl. approved additions."],

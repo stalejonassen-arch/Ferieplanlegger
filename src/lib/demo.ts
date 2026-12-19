@@ -74,10 +74,15 @@ function startdata(): Data {
   for (let u = 1; u <= 6; u++) for (let i = 0; i < 5; i++) for (const a of ["snekker2", "snekker5"])
     timer.push({ ...t(`tf${u}${i}${a}`, a, i, "07:00", "15:30", 30, "p4"), dato: addDays(m0, i - 7 * u) });
   const avvik: Data["avvik"] = [
+    { id: "av-f1", prosjekt_id: "p4", meldt_av: "snekker5", type: "avvik", tittel: "Råte i bunnsvill ved inngangspartiet", beskrivelse: "Oppdaget da gammel kledning ble revet. Ca. 2 meter svill må byttes.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date(Date.now() - 4 * 864e5).toISOString() },
     { id: "av1", prosjekt_id: "p2", meldt_av: "snekker3", type: "ruh", tittel: "Løst rekkverk i trapp", beskrivelse: "Rekkverket i trappa til 2. etasje sitter løst.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date().toISOString() },
   ];
   return { avdelinger, ansatte, ferieaar: [{ ansatt_id: "jim", aar: y, overfort: 4 }], soknader, kunder, prosjekter, timer, avvik, bilder: [], dagbok: [
     { id: "db1", prosjekt_id: "p2", ansatt_id: "mads", dato: addDays(m0, 2), vaer: "Regn", tekst: "Revet gammelt flislagt gulv og vegger. Avfall kjørt til gjenvinning.", hindringer: "", opprettet: new Date().toISOString() },
+    // Fasadejobben: dagbok som «Kan gi krav?» på Kontrakt-fanen plukker opp
+    { id: "db-f1", prosjekt_id: "p4", ansatt_id: "snekker2", dato: addDays(isoOf(new Date()), -2), vaer: "Opphold", tekst: "Montert kledning på østveggen, 2. etasje.", hindringer: "Ventet over 3 timer på at stillaset på gavlen ble flyttet. Stillaset er byggherrens.", opprettet: new Date().toISOString() },
+    { id: "db-f2", prosjekt_id: "p4", ansatt_id: "snekker5", dato: addDays(isoOf(new Date()), -5), vaer: "Sol", tekst: "Byggeleder ba oss bytte vannbrettbeslagene over vinduene til en bredere type. Ikke med i beskrivelsen.", hindringer: "", opprettet: new Date().toISOString() },
+    { id: "db-f3", prosjekt_id: "p4", ansatt_id: "snekker2", dato: addDays(isoOf(new Date()), -1), vaer: "Sol", tekst: "Lektet og montert vindskier på vestgavlen.", hindringer: "", opprettet: new Date().toISOString() },
   ], tillegg: demoKontraktTillegg(), maal: 7000, maalOmsetning: 28000000,
     // Fakturerte timer fra Visma i år, så målgrafen har noe å vise (rundt månedsmålet på 583 t, juli med fellesferie)
     fakturerteTimer: (() => {
@@ -545,6 +550,12 @@ export function demoApi(): Api {
       const ny: NsSak = { beskrivelse: "", ansvarlig_id: null, avvik_id: null, dagbok_id: null, status: "ny", belop: null, dager: null, oppdaget: naa, ...x,
         id: nyId(), nr, prosjekt_id: k.prosjekt_id, meldt_av: m.id, opprettet: naa } as NsSak;
       liste.unshift(ny); endret(); return ny.id;
+    },
+    async avvisKravForslag(f, angre) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan avvise forslag.");
+      const liste = (d.nsForslagAvvist ??= []).filter((x) => !(x.kontrakt_id === f.kontrakt_id && x.kilde === f.kilde && x.kilde_id === f.kilde_id));
+      d.nsForslagAvvist = angre ? liste : [...liste, { ...f }];
+      endret();
     },
     async slettNsSak(id) {
       if (!leder()) throw new Error("Bare leder kan slette en sak.");

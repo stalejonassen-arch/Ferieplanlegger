@@ -113,6 +113,8 @@ export interface Data {
   kontraktFrister?: import("./ns").KontraktFrist[];
   nsSaker?: import("./ns").NsSak[];
   nsVarsler?: import("./ns").NsVarsel[];
+  /** «Kan gi krav?»-forslag som prosjektleder har sagt er ikke relevante */
+  nsForslagAvvist?: { kontrakt_id: string; kilde: import("./kravForslag").ForslagKilde; kilde_id: string }[];
   sja?: import("./kvalitet").Sja[];
   bestillinger?: import("./kvalitet").Bestilling[];
   /** Reklamasjoner og bedriftens faste reklamasjonsprosjekt */

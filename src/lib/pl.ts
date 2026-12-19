@@ -1433,6 +1433,21 @@ export const PL_TEKST: Record<string, string> = {
 "Ingen frister de neste 14 dagene.": "Brak terminów w ciągu najbliższych 14 dni.",
 "Ingen frister som haster.": "Brak pilnych terminów.",
 "Send sluttoppstilling med alle krav og forbehold": "Wyślij rozliczenie końcowe ze wszystkimi roszczeniami i zastrzeżeniami",
+// Kontrakt: «Kan gi krav?»
+"Kan gi krav?": "Możliwe roszczenie?",
+"Opprett sak": "Utwórz sprawę",
+"Ikke relevant": "Nieistotne",
+"Timeføring": "Wpis godzin",
+"Forslaget er fjernet": "Propozycja została usunięta",
+"Saken er opprettet. Vurder den og varsle byggherren.": "Sprawa utworzona. Oceń ją i powiadom inwestora.",
+"Varsle i dag": "Powiadom dziś",
+"Varsle innen i morgen": "Powiadom do jutra",
+"Arbeid utenfor beskrivelsen": "Prace poza opisem",
+"Endring": "Zmiana",
+"Manglende eller feil underlag": "Brakujące lub błędne dokumenty",
+"Venting og hindringer": "Oczekiwanie i przeszkody",
+"Uforutsette forhold": "Nieprzewidziane warunki",
+"1 forslag er merket ikke relevant.": "1 propozycja oznaczona jako nieistotna.",
 // Kontrakt: økonomi og signaler
 "Økonomi og signaler": "Finanse i sygnały",
 "Kontraktsverdi": "Wartość umowy z dodatkami",
@@ -1452,6 +1467,11 @@ export const PL_TEKST: Record<string, string> = {
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Sprawdź, czy zażądano przedłużenia terminu z powodu opóźnienia.",
 };
 export const PL_MALER: [string, string][] = [
+["^Varsle innen (.+)$", "Powiadom do $1"],
+["^Varslingsfristen gikk ut (.+)$", "Termin powiadomienia minął $1"],
+["^ · forslag: (.+)$", " · propozycja: $1"],
+["^(\\d+) forslag er merket ikke relevant\\.$", "$1 propozycji oznaczono jako nieistotne."],
+["^Appen har lest dagbok, avvik og timeføringer de siste (\\d+) dagene og funnet noe som kan gi krav på tid eller penger, men som ikke er meldt som sak\\. Vurder hver av dem – fristen for å varsle byggherren går fra den dagen det skjedde\\.$", "Aplikacja przeczytała dziennik, odchylenia i wpisy godzin z ostatnich $1 dni i znalazła coś, co może dać roszczenie o czas lub pieniądze, ale nie zostało zgłoszone jako sprawa. Oceń każdą – termin powiadomienia inwestora biegnie od dnia zdarzenia."],
 ["^([\\d,]+) t over kalkylen$", "$1 godz. ponad kosztorys"],
 ["^(\\d+) % av timene er brukt$", "Wykorzystano $1 % godzin"],
 ["^([\\d,]+) t igjen av kalkylen med godkjente tillegg\\.$", "Zostało $1 godz. z kosztorysu z dodatkami."],

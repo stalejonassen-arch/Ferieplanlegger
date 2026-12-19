@@ -18,6 +18,7 @@ import { Bilder } from "./Bilder";
 import { SakSide } from "./NsSak";
 import { Endringsregister } from "./Endringsregister";
 import { KontraktOkonomiDel } from "./KontraktOkonomi";
+import { KravForslagDel } from "./KravForslag";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 
@@ -48,6 +49,7 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
       <Kontraktskort k={k} endre={() => setEndre(true)} />
       {planlegger && <KontraktOkonomiDel k={k} p={p} apne={setSakId} />}
       <Fristliste k={k} apne={setSakId} />
+      {planlegger && <KravForslagDel k={k} apne={setSakId} />}
       <MeldHendelse prosjektId={p.id} />
       <Saker k={k} apne={setSakId} />
       {planlegger && <Endringsregister k={k} apne={setSakId} />}

@@ -207,6 +207,8 @@ export interface Api {
   /** Varsel inn eller ut på en sak. Et sendt varsel kan ikke endres, bare få svar. Returnerer id. */
   lagreNsVarsel(v: import("./ns").NyttVarsel): Promise<string>;
   slettNsVarsel(id: string): Promise<void>;
+  /** «Kan gi krav?»: prosjektleder sier at et forslag ikke er relevant (eller angrer) */
+  avvisKravForslag(f: { kontrakt_id: string; kilde: import("./kravForslag").ForslagKilde; kilde_id: string }, angre?: boolean): Promise<void>;
   /** Leder: ordrer i Visma knyttet til prosjektet */
   prosjektOrdre(prosjektId: string): Promise<ProsjektOrdre[]>;
   slettBilde(id: string, sti: string): Promise<void>;
@@ -326,7 +328,7 @@ function supabaseApi(sb: SupabaseClient): Api {
     async loggUt() { await sb.auth.signOut(); },
     async hent() {
       const fraDato = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10);
-      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, finans, pliste, kontrakter, kFrister, nsSaker, nsVarsler] = await Promise.all([
+      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, finans, pliste, kontrakter, kFrister, nsSaker, nsVarsler, nsAvvist] = await Promise.all([
         sb.from("avdelinger").select("*").order("rekkefolge"),
         sb.from("ansatte").select("*"),
         sb.from("ferieaar").select("*"),
@@ -370,6 +372,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         alle(() => sb.from("kontrakt_frister").select("*").order("dato").order("id"), 20000),
         alle(() => sb.from("ns_saker").select("*").order("opprettet", { ascending: false }).order("id"), 20000),
         alle(() => sb.from("ns_varsler").select("*").order("opprettet").order("id"), 50000),
+        alle(() => sb.from("ns_forslag_avvist").select("kontrakt_id, kilde, kilde_id").order("tid").order("kilde_id"), 50000),
       ]);
       const b0 = (bedrift.data as any[])?.[0] ?? {};
       return {
@@ -407,6 +410,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         kontraktFrister: kFrister.error ? [] : (kFrister.data as import("./ns").KontraktFrist[]),
         nsSaker: nsSaker.error ? [] : (nsSaker.data as any[]).map((x) => ({ ...x, belop: x.belop == null ? null : Number(x.belop) })),
         nsVarsler: nsVarsler.error ? [] : (nsVarsler.data as import("./ns").NsVarsel[]),
+        nsForslagAvvist: nsAvvist.error ? [] : (nsAvvist.data as NonNullable<Data["nsForslagAvvist"]>),
         overstyringer: overst.error ? [] : (overst.data as any[]).map((o) => ({ ...o, normal: o.normal == null ? null : Number(o.normal), ot50: o.ot50 == null ? null : Number(o.ot50), ot100: o.ot100 == null ? null : Number(o.ot100), lunsjtrekk: o.lunsjtrekk == null ? null : Number(o.lunsjtrekk) })),
         sja: sjaer.error ? [] : sjaer.data,
         bestillinger: bestillinger.error ? [] : bestillinger.data,
@@ -462,6 +466,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         .on("postgres_changes", { event: "*", schema: "public", table: "kontrakt_frister" }, snart)
         .on("postgres_changes", { event: "*", schema: "public", table: "ns_saker" }, snart)
         .on("postgres_changes", { event: "*", schema: "public", table: "ns_varsler" }, snart)
+        .on("postgres_changes", { event: "*", schema: "public", table: "ns_forslag_avvist" }, snart)
         .subscribe();
       return () => { sb.removeChannel(ch); sb.removeChannel(kch); };
     },
@@ -552,6 +557,10 @@ function supabaseApi(sb: SupabaseClient): Api {
       return (ok(r) as { id: string }).id;
     },
     async slettNsSak(id) { ok(await sb.from("ns_saker").delete().eq("id", id)); },
+    async avvisKravForslag(f, angre) {
+      if (angre) ok(await sb.from("ns_forslag_avvist").delete().eq("kontrakt_id", f.kontrakt_id).eq("kilde", f.kilde).eq("kilde_id", f.kilde_id));
+      else ok(await sb.from("ns_forslag_avvist").insert(f));
+    },
     async lagreNsVarsel(x) {
       const { id, ...rad } = x as typeof x & Record<string, unknown>;
       for (const k of ["bedrift_id", "token", "opprettet_av", "opprettet"]) delete (rad as Record<string, unknown>)[k];

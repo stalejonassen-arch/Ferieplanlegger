@@ -1445,4 +1445,15 @@ describe("kontrakt", () => {
     await expect(as(STALE, "select public.frist_varsle()")).rejects.toThrow(/permission denied/);
     await db.query("select public.frist_varsle()"); // kjører uten feil (sender bare kl. 07 norsk tid)
   });
+  it("«ikke relevant» på forslag: bare prosjektleder, én gang per kilde, og avvist_av settes av databasen", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Forslag-prosjekt') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    await expect(as(JIM, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'dagbok', 'd1')", [k.id])).rejects.toThrow();
+    const [f] = await as<any>(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id, avvist_av) values ($1, 'dagbok', 'd1', null) returning avvist_av, bedrift_id", [k.id]);
+    expect(f.avvist_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+    await expect(as(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'dagbok', 'd1')", [k.id])).rejects.toThrow();
+    await expect(as(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'epost', 'x')", [k.id])).rejects.toThrow();
+    expect(await as<any>(JIM, "select kilde_id from public.ns_forslag_avvist where kontrakt_id = $1", [k.id])).toHaveLength(1);
+    await expect(as(STALE, "delete from public.ns_forslag_avvist where kontrakt_id = $1 returning kilde_id", [k.id])).resolves.toHaveLength(1);
+  });
 });

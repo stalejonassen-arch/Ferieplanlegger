@@ -1445,6 +1445,21 @@ export const LT_TEKST: Record<string, string> = {
 "Ingen frister de neste 14 dagene.": "Artimiausias 14 dienų terminų nėra.",
 "Ingen frister som haster.": "Skubių terminų nėra.",
 "Send sluttoppstilling med alle krav og forbehold": "Siųskite galutinę sąskaitą su visais reikalavimais ir išlygomis",
+// Kontrakt: «Kan gi krav?»
+"Kan gi krav?": "Galimas reikalavimas?",
+"Opprett sak": "Sukurti bylą",
+"Ikke relevant": "Neaktualu",
+"Timeføring": "Valandų įrašas",
+"Forslaget er fjernet": "Pasiūlymas pašalintas",
+"Saken er opprettet. Vurder den og varsle byggherren.": "Byla sukurta. Įvertinkite ją ir praneškite užsakovui.",
+"Varsle i dag": "Pranešti šiandien",
+"Varsle innen i morgen": "Pranešti iki rytojaus",
+"Arbeid utenfor beskrivelsen": "Darbai už aprašymo ribų",
+"Endring": "Pakeitimas",
+"Manglende eller feil underlag": "Trūkstami ar klaidingi dokumentai",
+"Venting og hindringer": "Laukimas ir kliūtys",
+"Uforutsette forhold": "Nenumatytos sąlygos",
+"1 forslag er merket ikke relevant.": "1 pasiūlymas pažymėtas kaip neaktualus.",
 // Kontrakt: økonomi og signaler
 "Økonomi og signaler": "Finansai ir signalai",
 "Kontraktsverdi": "Sutarties vertė",
@@ -1464,6 +1479,11 @@ export const LT_TEKST: Record<string, string> = {
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Patikrinkite, ar dėl vėlavimo pareikalauta pratęsti terminą.",
 };
 export const LT_MALER: [string, string][] = [
+["^Varsle innen (.+)$", "Pranešti iki $1"],
+["^Varslingsfristen gikk ut (.+)$", "Pranešimo terminas baigėsi $1"],
+["^ · forslag: (.+)$", " · pasiūlymas: $1"],
+["^(\\d+) forslag er merket ikke relevant\\.$", "$1 pasiūlymų pažymėta kaip neaktualūs."],
+["^Appen har lest dagbok, avvik og timeføringer de siste (\\d+) dagene og funnet noe som kan gi krav på tid eller penger, men som ikke er meldt som sak\\. Vurder hver av dem – fristen for å varsle byggherren går fra den dagen det skjedde\\.$", "Programėlė perskaitė dienyną, nukrypimus ir valandų įrašus per paskutines $1 d. ir rado dalykų, galinčių duoti reikalavimą dėl laiko ar pinigų, bet neužregistruotų kaip byla. Įvertinkite kiekvieną – terminas pranešti užsakovui skaičiuojamas nuo įvykio dienos."],
 ["^([\\d,]+) t over kalkylen$", "$1 val. virš sąmatos"],
 ["^(\\d+) % av timene er brukt$", "Išnaudota $1 % valandų"],
 ["^([\\d,]+) t igjen av kalkylen med godkjente tillegg\\.$", "Liko $1 val. iš sąmatos su priedais."],

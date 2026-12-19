@@ -242,13 +242,44 @@ create policy ns_varsler_endre on public.ns_varsler for update to authenticated
 create policy ns_varsler_slett on public.ns_varsler for delete to authenticated
   using (bedrift_id = public.min_bedrift() and public.er_planlegger() and sendt is null);
 
+-- ---------------------------------------------------------------------------
+-- «Kan gi krav?»: forslag appen finner i dagbok, avvik og timer. Prosjektleder kan si «ikke relevant»,
+-- og da vises forslaget ikke igjen. Forslag som blir til en sak, kobles via ns_saker (dagbok_id/avvik_id).
+-- ---------------------------------------------------------------------------
+create table public.ns_forslag_avvist (
+  bedrift_id   smallint not null default 1 references public.bedrifter(id),
+  kontrakt_id  uuid not null references public.kontrakter(id) on delete cascade,
+  kilde        text not null check (kilde in ('dagbok', 'avvik', 'timer')),
+  kilde_id     text not null,
+  avvist_av    uuid references public.ansatte(id) on delete set null default public.mitt_ansatt_id(),
+  tid          timestamptz not null default now(),
+  primary key (kontrakt_id, kilde, kilde_id)
+);
+create or replace function public.ns_forslag_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.bedrift_id := (select bedrift_id from public.kontrakter where id = new.kontrakt_id);
+  if new.bedrift_id is distinct from public.min_bedrift() then raise exception 'Kontrakten finnes ikke.'; end if;
+  new.avvist_av := public.mitt_ansatt_id();
+  return new;
+end $$;
+create trigger ns_forslag_vakt before insert on public.ns_forslag_avvist
+  for each row execute function public.ns_forslag_vakt();
+alter table public.ns_forslag_avvist enable row level security;
+create policy ns_forslag_les on public.ns_forslag_avvist for select to authenticated using (bedrift_id = public.min_bedrift());
+create policy ns_forslag_ny on public.ns_forslag_avvist for insert to authenticated with check (public.er_planlegger());
+create policy ns_forslag_slett on public.ns_forslag_avvist for delete to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger());
+revoke all on public.ns_forslag_avvist from anon;
+grant select, insert, delete on public.ns_forslag_avvist to authenticated;
+
 revoke all on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler from anon;
 grant select, insert, update, delete on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler to authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler;
+    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist;
   end if;
 end $$;
 
