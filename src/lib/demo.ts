@@ -70,6 +70,9 @@ function startdata(): Data {
   const timer: Time[] = [];
   for (let i = 0; i < 5; i++) timer.push(t(`tm${i}`, "mads", i, "07:00", i === 4 ? "17:00" : "15:30", 30, i < 3 ? "p1" : "p2"));
   for (let i = 0; i < 5; i++) timer.push(t(`ts${i}`, "snekker3", i, "07:00", "15:30", i === 2 ? 0 : 30, "p2"));
+  // Fasadejobben (NS-kontrakten): to snekkere i seks uker før forrige uke, så økonomien på Kontrakt-fanen har timer å vise
+  for (let u = 1; u <= 6; u++) for (let i = 0; i < 5; i++) for (const a of ["snekker2", "snekker5"])
+    timer.push({ ...t(`tf${u}${i}${a}`, a, i, "07:00", "15:30", 30, "p4"), dato: addDays(m0, i - 7 * u) });
   const avvik: Data["avvik"] = [
     { id: "av1", prosjekt_id: "p2", meldt_av: "snekker3", type: "ruh", tittel: "Løst rekkverk i trapp", beskrivelse: "Rekkverket i trappa til 2. etasje sitter løst.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date().toISOString() },
   ];
@@ -87,6 +90,12 @@ function startdata(): Data {
       }
       return ut;
     })(),
+    // Salgsordrer i Visma på fasadejobben: to a konto-fakturaer til borettslaget og materiell på eget kundenummer
+    ordrer: [
+      { visma_ordrenr: 7101, prosjekt_id: "p4", kunde_nr: 10031, transaksjonstype: 1, ordretype: 1, fakturert: 490000, kostnad: 0, ordredato: addDays(m0, -49), ferdig: addDays(m0, -45) },
+      { visma_ordrenr: 7102, prosjekt_id: "p4", kunde_nr: 10031, transaksjonstype: 1, ordretype: 1, fakturert: 380000, kostnad: 0, ordredato: addDays(m0, -21), ferdig: addDays(m0, -17) },
+      { visma_ordrenr: 7103, prosjekt_id: "p4", kunde_nr: 10001, transaksjonstype: 1, ordretype: 1, fakturert: 0, kostnad: 412000, ordredato: addDays(m0, -60), ferdig: null },
+    ], egetKundenr: 10001,
     serviceProsjekt: "psvc", serviceoppdrag: demoService(),
     kampanjer: demoKampanjer(),
     finansiering: demoFinansiering(),

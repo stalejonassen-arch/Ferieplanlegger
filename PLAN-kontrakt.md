@@ -26,6 +26,16 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 - [x] 10. Fristoversikt for daglig leder på tvers av prosjekter.
 - [x] 11. Gjennomgang i demo-modus, skjermbilder fra mobil og PC, og en oppsummering til Ståle med det som må godkjennes før drift.
 
+## Runde 2 (etter svar fra Tore Strand 19. des. 2026)
+
+Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og kontraktsoppfølging, som finner risiko før det blir tap.
+
+- [x] 12. Piloten oppdatert mot main (befaring rom for rom, ny rapportdrakt, timer i pipen, finansiering). Migreringen heter nå `0087_kontrakt.sql` fordi main har tatt 0086.
+- [x] 13. «Økonomi og signaler» på Kontrakt-fanen (`src/lib/kontraktOkonomi.ts`, `src/views/KontraktOkonomi.tsx`): kontraktsverdi med godkjente tillegg, fakturert (Visma-ordrer, ellers fakturerte tillegg), gjenstår, penger i spill, materiell, timer mot kalkyle. Signaler: over kalkyle, arbeid foran fakturering, godkjente tillegg ikke fakturert, tillegg som har ventet over 14 dager, varslede saker uten beløp, passert sluttfrist med dagmulkt.
+- [ ] 14. Risikovarsel uten at noe er meldt: les dagbok, avvik og timer og foreslå «Kan gi krav?» (venting, endringer, manglende underlag, arbeid utenfor beskrivelsen).
+- [ ] 15. Ukestatus per NS-prosjekt til daglig leder (frister, åpne saker, penger i spill, signaler), som push og e-post.
+- [ ] 16. Sluttoppgjør: samlet oversikt over krav, varsler og svar, klar til sluttfaktura.
+
 ## Spørsmål til Ståle
 
 Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler for krav og forbehold, PDF med logo og brevhode, «Meld hendelse» over modulknappene, og «Venter på godkjenning» på tillegg. Gjenstår:
@@ -46,3 +56,4 @@ Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler f
 - 2026-12-01: Steg 10 ferdig. «Frister på NS-prosjektene» øverst under Butikk/prosjektleder (`src/views/Fristoversikt.tsx`, leder og prosjektleder, når modulen er på og det finnes kontrakter): passerte, i dag og snart på tvers av aktive prosjekter, med valg for de neste 14 dagene og «Åpne» rett til Kontrakt-fanen. Passerte frister teller med i tallet på fanen. Hjelper `fristoversikt` i `ns.ts` med tester, tekster i en/pl/lt (også fristtekstene fra fristmotoren). Sjekket i demo på PC og mobil.
 - 2026-12-01: Steg 11 ferdig. Gjennomgang i demo på mobil (snekker melder hendelse) og PC (daglig leder varsler byggherren og ser fristene flytte seg), uten feil i konsollen. Skjermbilder og oppsummering av hva som må godkjennes før drift i `docs/kontrakt-pilot/` (`OPPSUMMERING.md`). To små funn lagt under spørsmål. Steg 7 står åpent til Ståle har svart om utkastmal og PDF.
 - 2026-12-02: Steg 7 ferdig etter svar fra Ståle. «Nytt varsel» fylles ut fra saken (`varselUtkast` i `ns.ts`): godkjent mal for varsel, og forslag til maler for krav (med beløp og dager fra saken) og forbehold; malen byttes når typen byttes før teksten er rettet. «Last ned PDF» på varslene (`src/lib/varselBrev.ts`): brevhode med logo og firmafarger, mottaker, dato, «Vedr.», punkthenvisning, hilsen fra den som skrev varselet, «UTKAST» på det som ikke er sendt. «Meld hendelse» flyttet over modulknappene, og tillegg som venter heter «Venter på godkjenning». Tester i `test/varselBrev.test.ts`, tekster i en/pl/lt, skjermbilder i `docs/kontrakt-pilot/`. Sjekket i demo på PC og mobil.
+- 2026-12-19: Steg 12 og 13 ferdig. Flettet main inn (konflikt bare i lastingen i `api.ts`), migreringen omdøpt til 0087. Økonomi og signaler med tester i `test/kontraktOkonomi.test.ts`, tekster i en/pl/lt, demoen har timer og Visma-ordrer på fasadejobben. Skjermbilder `pc-9-okonomi.jpg` og `mobil-9-okonomi.jpg`.
