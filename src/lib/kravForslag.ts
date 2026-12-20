@@ -2,7 +2,7 @@
 // og foreslår saker når teksten tyder på noe som kan gi krav på tid eller penger: venting, endringer,
 // manglende underlag, arbeid utenfor beskrivelsen, uforutsette forhold eller forsering.
 // Det er bare forslag. Prosjektleder avgjør om det blir en sak, og appen avgjør ingen juridiske spørsmål.
-import { leggTil, type NsKontrakt, type NsSak, type SakType } from "./ns";
+import { leggTil, type NsKontrakt, type NsSak, type SakType } from "./ns.ts";
 
 export type ForslagKilde = "dagbok" | "avvik" | "timer";
 export type KravForslag = {

@@ -1,7 +1,7 @@
 // ByggLogg Kontrakt: økonomien på en NS-kontrakt, og signaler når noe ser ut til å gå feil vei.
 // Samler kontraktssum, tillegg, krav, timer mot kalkyle og fakturering (Visma når den finnes).
 // Appen avgjør ingen juridiske spørsmål – den viser tallene og sier fra når de spriker.
-import { leggTil, type NsKontrakt, type NsSak, type RegTillegg } from "./ns";
+import { leggTil, type NsKontrakt, type NsSak, type RegTillegg } from "./ns.ts";
 
 export type OkonomiTime = { prosjekt_id: string | null; timer: number | string; fakturerbar?: boolean };
 export type OkonomiOrdre = { prosjekt_id: string; kunde_nr: number | null; transaksjonstype: number; ordretype: number; fakturert: number; kostnad: number };

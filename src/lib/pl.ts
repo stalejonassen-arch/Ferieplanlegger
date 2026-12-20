@@ -1433,6 +1433,8 @@ export const PL_TEKST: Record<string, string> = {
 "Ingen frister de neste 14 dagene.": "Brak terminów w ciągu najbliższych 14 dni.",
 "Ingen frister som haster.": "Brak pilnych terminów.",
 "Send sluttoppstilling med alle krav og forbehold": "Wyślij rozliczenie końcowe ze wszystkimi roszczeniami i zastrzeżeniami",
+// Kontrakt: ukestatus
+"Se e-posten": "Zobacz e-mail",
 // Kontrakt: «Kan gi krav?»
 "Kan gi krav?": "Możliwe roszczenie?",
 "Opprett sak": "Utwórz sprawę",
@@ -1467,6 +1469,9 @@ export const PL_TEKST: Record<string, string> = {
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Sprawdź, czy zażądano przedłużenia terminu z powodu opóźnienia.",
 };
 export const PL_MALER: [string, string][] = [
+["^Ukestatus uke (\\d+)$", "Status tygodnia $1"],
+["^(.+)\\. Sendes til daglig leder på e-post og push hver mandag kl\\. 07\\.$", "$1. Wysyłane do kierownika e-mailem i push w każdy poniedziałek o 07:00."],
+["^Ingen frister denne uken$", "Brak terminów w tym tygodniu"],
 ["^Varsle innen (.+)$", "Powiadom do $1"],
 ["^Varslingsfristen gikk ut (.+)$", "Termin powiadomienia minął $1"],
 ["^ · forslag: (.+)$", " · propozycja: $1"],

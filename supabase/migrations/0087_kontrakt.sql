@@ -286,7 +286,8 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Fristvarsler: hver morgen kl. 07 (norsk tid) regner paaminnelse (?jobb=frister) ut fristene med samme
 -- fristmotor som appen, og sender push til prosjektleder (snart, i dag, passert) og purring til daglig leder
--- (passert). Hvert varsel logges i push_logg, så det går aldri ut to ganger.
+-- (passert). Hvert varsel logges i push_logg, så det går aldri ut to ganger. Mandager sendes også ukestatus til
+-- daglig leder (?jobb=ukestatus).
 -- ---------------------------------------------------------------------------
 create or replace function public.frist_varsle() returns void
 language plpgsql security definer set search_path = public as $$
@@ -299,6 +300,14 @@ begin
     body := '{}'::jsonb,
     headers := '{"Content-Type": "application/json"}'::jsonb
   );
+  -- Mandag: ukestatus til daglig leder (e-post og push) med alle aktive NS-prosjekter
+  if extract(isodow from naa) = 1 then
+    perform net.http_post(
+      url := 'https://xsetojjfpxyatmeozrzh.supabase.co/functions/v1/paaminnelse?jobb=ukestatus',
+      body := '{}'::jsonb,
+      headers := '{"Content-Type": "application/json"}'::jsonb
+    );
+  end if;
 end $$;
 revoke all on function public.frist_varsle() from public, anon, authenticated;
 

@@ -1445,6 +1445,8 @@ export const LT_TEKST: Record<string, string> = {
 "Ingen frister de neste 14 dagene.": "Artimiausias 14 dienų terminų nėra.",
 "Ingen frister som haster.": "Skubių terminų nėra.",
 "Send sluttoppstilling med alle krav og forbehold": "Siųskite galutinę sąskaitą su visais reikalavimais ir išlygomis",
+// Kontrakt: ukestatus
+"Se e-posten": "Žiūrėti el. laišką",
 // Kontrakt: «Kan gi krav?»
 "Kan gi krav?": "Galimas reikalavimas?",
 "Opprett sak": "Sukurti bylą",
@@ -1479,6 +1481,9 @@ export const LT_TEKST: Record<string, string> = {
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Patikrinkite, ar dėl vėlavimo pareikalauta pratęsti terminą.",
 };
 export const LT_MALER: [string, string][] = [
+["^Ukestatus uke (\\d+)$", "Savaitės būsena, $1 sav."],
+["^(.+)\\. Sendes til daglig leder på e-post og push hver mandag kl\\. 07\\.$", "$1. Siunčiama vadovui el. paštu ir pranešimu kiekvieną pirmadienį 07:00."],
+["^Ingen frister denne uken$", "Šią savaitę terminų nėra"],
 ["^Varsle innen (.+)$", "Pranešti iki $1"],
 ["^Varslingsfristen gikk ut (.+)$", "Pranešimo terminas baigėsi $1"],
 ["^ · forslag: (.+)$", " · pasiūlymas: $1"],

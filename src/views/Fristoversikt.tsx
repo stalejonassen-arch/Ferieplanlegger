@@ -6,6 +6,8 @@ import { useApp } from "../App";
 import { langDato } from "../lib/ferie";
 import { apneProsjektDel } from "../lib/navigasjon";
 import { NIVA_CHIP, NIVA_TEKST, fristoversikt } from "../lib/ns";
+import { PROFIL } from "../lib/profil";
+import { ukenr, ukeOppsummering, ukestatus, ukestatusEpost } from "../lib/ukestatus";
 
 /** Antall frister som er passert på tvers av prosjektene (tallet på fanen) */
 export function passerteFrister(d: ReturnType<typeof useApp>["d"], idag: string): number {
@@ -51,6 +53,45 @@ export function Fristoversikt() {
           ))}
         </div>
       ) : <div className="empty">{alle ? "Ingen frister de neste 14 dagene." : "Ingen frister som haster."}</div>}
+    </section>
+  );
+}
+
+/** Ukestatus: det daglig leder får på e-post og push hver mandag kl. 07, vist her for samme uke */
+export function Ukestatus() {
+  const { d, idag } = useApp();
+  if (!(d.kontrakter ?? []).length) return null;
+  const liste = ukestatus({
+    kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [],
+    prosjekter: d.prosjekter, tillegg: d.tillegg, timer: d.timer, ordrer: d.ordrer, egetKundenr: d.egetKundenr,
+    dagbok: d.dagbok, avvik: d.avvik, avvist: d.nsForslagAvvist ?? [],
+  }, idag);
+  if (!liste.length) return null;
+  const kr = (n: number) => `kr ${Math.round(n).toLocaleString("nb-NO")}`;
+  const forhandsvis = () => {
+    const { html } = ukestatusEpost(liste, { firma: PROFIL.firma, uke: ukenr(idag), lenke: location.href, hoved: d.drakt?.hoved });
+    const w = window.open(URL.createObjectURL(new Blob([`<!doctype html><meta charset="utf-8"><title>Ukestatus</title><body style="margin:0">${html}`], { type: "text/html" })), "_blank");
+    if (!w) alert("Nettleseren blokkerte vinduet. Tillat popup-vinduer for ByggLogg.");
+  };
+  return (
+    <section className="panel">
+      <div className="cal-head">
+        <h2 style={{ margin: 0 }}>{`Ukestatus uke ${ukenr(idag)}`}</h2>
+        <button type="button" className="btn sm" onClick={forhandsvis}>Se e-posten</button>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>{`${ukeOppsummering(liste)}. Sendes til daglig leder på e-post og push hver mandag kl. 07.`}</p>
+      <div className="list">
+        {liste.map((p) => (
+          <div key={p.prosjekt_id} className="item">
+            <div style={{ minWidth: 0 }}>
+              <div className="t">{p.prosjekt}</div>
+              <div className="s">{[`${p.apneSaker} åpne saker`, p.iSpill ? `${kr(p.iSpill)} i spill` : "", p.forslag ? `${p.forslag} mulige krav å vurdere` : ""].filter(Boolean).join(" · ")}</div>
+              {p.signaler.map((s, i) => <div key={i} className="s" style={s.niva === "hoy" ? { color: "var(--danger, #B42318)", fontWeight: 700 } : undefined}>{s.hva}</div>)}
+            </div>
+            <div className="acts"><button className="btn sm" onClick={() => apneProsjektDel(p.prosjekt_id, "kontrakt")}>Åpne</button></div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
