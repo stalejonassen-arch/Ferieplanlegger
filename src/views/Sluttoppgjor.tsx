@@ -3,6 +3,7 @@
 // sluttoppstillingen kan sendes. «Last ned sluttoppstilling» lager PDF-en i rapportdrakten.
 import { useState } from "react";
 import { useApp } from "../App";
+import { api } from "../lib/api";
 import { kortDato, langDato } from "../lib/ferie";
 import { NIVA_CHIP, STANDARDER, niva, type NsKontrakt } from "../lib/ns";
 import { PROFIL } from "../lib/profil";
@@ -16,12 +17,15 @@ const STATUS: Record<LinjeStatus, { tekst: string; chip: string }> = {
 };
 
 export function SluttoppgjorDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt; apne: (sakId: string) => void }) {
-  const { d, idag, meg } = useApp();
+  const { d, idag, meg, kjor } = useApp();
   const [vis, setVis] = useState(!!k.overtakelse);
   const [lager, setLager] = useState(false);
   const [feil, setFeil] = useState("");
   const s = sluttoppgjor(k, { saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], tillegg: d.tillegg, ordrer: d.ordrer, egetKundenr: d.egetKundenr });
   const n = s.frist && !s.sendt ? niva(s.frist, idag) : "ok";
+
+  const merkSendt = (dato: string | null) => kjor(() => api.lagreKontrakt({ id: k.id, prosjekt_id: k.prosjekt_id, standard: k.standard, sluttoppstilling_sendt: dato }).then(() => {}),
+    dato ? "Sluttoppstillingen er merket som sendt" : "Merket som ikke sendt");
 
   const lastNed = async () => {
     setFeil(""); setLager(true);
@@ -50,19 +54,20 @@ export function SluttoppgjorDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt; ap
     <section className="panel">
       <div className="cal-head">
         <h2 style={{ margin: 0 }}>Sluttoppgjør</h2>
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           <button type="button" className="btn sm" onClick={() => setVis(!vis)}>{vis ? "Skjul detaljer" : "Vis detaljer"}</button>
+          {k.overtakelse && <button type="button" className="btn sm" onClick={() => void merkSendt(s.sendt ? null : idag)}>{s.sendt ? "Angre sendt" : "Marker som sendt"}</button>}
           <button type="button" className="btn sm primary" disabled={lager} onClick={() => void lastNed()}>{lager ? "Lager PDF …" : "Last ned sluttoppstilling"}</button>
         </div>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        {s.sendt ? "Sluttoppstillingen er sendt (forbehold er sendt byggherren)."
+        {s.sendt ? `Sluttoppstillingen er sendt ${langDato(k.sluttoppstilling_sendt!)}.`
           : s.frist ? `Sluttoppstillingen må sendes innen ${langDato(s.frist)}, to måneder etter overtakelsen. Krav som ikke er med, kan gå tapt.`
           : "Når overtakelsen er registrert på kontrakten, regner appen ut fristen for sluttoppstillingen."}
         {n !== "ok" && <> <span className={`chip ${NIVA_CHIP[n]}`}>{n === "over" ? "Fristen er passert" : n === "idag" ? "Frist i dag" : "Snart frist"}</span></>}
       </p>
 
-      <div className="legend">
+      <div className="legend" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         <div><span className="label">Sluttsum</span><span className="v">{s.sluttsum != null ? kr(s.sluttsum) : "–"}</span><span className="small muted">kontrakt, tillegg og krav</span></div>
         <div><span className="label">Godkjent</span><span className="v">{kr(s.godkjent)}</span></div>
         <div><span className="label">Krevd, ikke avklart</span><span className="v" style={s.krevd + s.bestridt > 0 ? { color: "var(--warn)" } : undefined}>{kr(s.krevd + s.bestridt)}</span>{s.bestridt > 0 && <span className="small muted">{`herav bestridt ${kr(s.bestridt)}`}</span>}</div>

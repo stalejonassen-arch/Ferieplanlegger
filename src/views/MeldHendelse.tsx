@@ -53,7 +53,7 @@ export function MeldHendelse({ prosjektId, fra, liten }: { prosjektId: string | 
     return (
       <section className="panel">
         <div className="cal-head">
-          <h2 style={{ margin: 0 }}>Noe som kan gi krav?</h2>
+          <h2 style={{ margin: 0 }}>Har det skjedd noe?</h2>
           {knapp}
         </div>
         <p className="small muted" style={{ margin: 0 }}>Prosjektet er på NS-kontrakt. Ber byggherren om noe ekstra, mangler tegninger eller blir dere hindret, meld det med en gang – fristen for å varsle er kort.</p>

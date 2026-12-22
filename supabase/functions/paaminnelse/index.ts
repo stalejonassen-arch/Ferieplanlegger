@@ -102,9 +102,7 @@ async function fristJobb(test: boolean): Promise<Response> {
   const navn = (id: string) => (ansatte.data ?? []).find((a) => a.id === id);
   if (test) return Response.json({ idag, test: true, varsler: liste.map((v) => ({ til: navn(v.ansatt_id)?.navn, logg: v.logg, ...fristTekst(v, "nb") })) });
 
-  const { data: n } = await sb.from("push_noekler").select("offentlig, privat").eq("id", 1).maybeSingle();
-  if (!n) return new Response("mangler nøkler", { status: 500 });
-  webpush.setVapidDetails("mailto:stale.jonassen@austnes.no", n.offentlig, n.privat);
+  if (!(await settPushNoekler())) return new Response("mangler nøkler", { status: 500 });
   let sendt = 0, hoppetOver = 0;
   for (const v of liste) {
     // Logges før sending: samme frist og trinn går aldri ut to ganger til samme person
@@ -113,6 +111,14 @@ async function fristJobb(test: boolean): Promise<Response> {
     sendt += await pushTil(v, navn(v.ansatt_id)?.sprak ?? null);
   }
   return Response.json({ idag, sendt, hoppetOver, totalt: liste.length });
+}
+
+/** Nøklene web-push trenger for å sende. Uten dem feiler hvert varsel. */
+async function settPushNoekler(): Promise<boolean> {
+  const { data: n } = await sb.from("push_noekler").select("offentlig, privat").eq("id", 1).maybeSingle();
+  if (!n) return false;
+  webpush.setVapidDetails("mailto:stale.jonassen@austnes.no", n.offentlig, n.privat);
+  return true;
 }
 
 /** Henter alle rader (PostgREST gir maks 1000 om gangen) */
@@ -134,6 +140,10 @@ async function ukeJobb(test: boolean): Promise<Response> {
   if (!paa.length) return Response.json({ idag, sendt: 0, grunn: "Kontrakt-modulen er ikke slått på" });
   const fra30 = new Date(Date.parse(idag) - 31 * 864e5).toISOString().slice(0, 10);
   const resultat: unknown[] = [];
+  let sendt = 0, feilet = 0;
+  const pushKlar = test ? false : await settPushNoekler();
+  // Mandagen i uken er nøkkelen, så uke 1 og 53 ikke blandes mellom år
+  const mandag = new Date(Date.parse(`${idag}T12:00:00Z`) - ((new Date(`${idag}T12:00:00Z`).getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
   for (const b of paa) {
     const { data: kontrakter, error } = await sb.from("kontrakter").select("*").eq("bedrift_id", b.id);
     if (error) return Response.json({ idag, sendt: 0, grunn: "tabellene for Kontrakt finnes ikke (migrering 0087 er ikke kjørt)" });
@@ -168,14 +178,21 @@ async function ukeJobb(test: boolean): Promise<Response> {
     if (test) { resultat.push({ bedrift: b.navn, til: ledere.map((a) => a.navn), emne, prosjekter: liste.length, html }); continue; }
     for (const a of ledere) {
       // Én ukestatus per leder per uke
-      const { error: finnes } = await sb.from("push_logg").insert({ type: `ukestatus:${idag.slice(0, 4)}-${uke}`, id: a.id });
+      const logg = { type: `ukestatus:${mandag}`, id: a.id };
+      const { error: finnes } = await sb.from("push_logg").insert(logg);
       if (finnes) continue;
-      if (a.epost) await send([a.epost], emne, html);
-      await pushTil({ ansatt_id: a.id } as Fristpush, null, { tittel: `Ukestatus uke ${uke}`, tekst: ukeOppsummering(liste), url: `${APP_URL}#fristoversikt`, tag: `ukestatus-${uke}` });
-      resultat.push({ bedrift: b.navn, til: a.navn });
+      try { if (a.epost) await send([a.epost], emne, html); }
+      catch (e) {
+        // Ikke sendt: fjern loggen så den kan sendes på nytt, og fortsett med de andre
+        console.error("ukestatus", e); feilet++;
+        await sb.from("push_logg").delete().eq("type", logg.type).eq("id", logg.id);
+        continue;
+      }
+      if (pushKlar) await pushTil({ ansatt_id: a.id } as Fristpush, null, { tittel: `Ukestatus uke ${uke}`, tekst: ukeOppsummering(liste), url: `${APP_URL}#fristoversikt`, tag: `ukestatus-${uke}` });
+      sendt++;
     }
   }
-  return Response.json({ idag, uke, test, resultat });
+  return Response.json(test ? { idag, uke, test, resultat } : { idag, uke, sendt, feilet });
 }
 
 /** Sender varselet til alle enhetene til mottakeren. Abonnementer som ikke finnes lenger fjernes. */
@@ -195,7 +212,19 @@ async function pushTil(v: Fristpush, sprak: string | null, egen?: { tittel: stri
   return n;
 }
 
+/** Test-kall krever driftsnøkkelen (samme som i visma-sync), siden funksjonen ellers er åpen for pg_cron */
+async function harNoekkel(req: Request) {
+  const gitt = req.headers.get("x-bygglogg-noekkel") ?? "";
+  if (gitt.length < 32) return false;
+  const { data } = await sb.from("drift_noekkel").select("verdi").eq("id", 1).maybeSingle();
+  if (!data?.verdi || data.verdi.length !== gitt.length) return false;
+  let ulik = 0;
+  for (let i = 0; i < gitt.length; i++) ulik |= gitt.charCodeAt(i) ^ data.verdi.charCodeAt(i);
+  return ulik === 0;
+}
+
 Deno.serve(async (req) => {
+  if (new URL(req.url).searchParams.has("test") && !(await harNoekkel(req))) return new Response("ikke tilgang", { status: 403 });
   const sp = new URL(req.url).searchParams;
   if (sp.get("jobb") === "frister") return fristJobb(sp.get("test") === "1");
   if (sp.get("jobb") === "ukestatus") return ukeJobb(sp.get("test") === "1");

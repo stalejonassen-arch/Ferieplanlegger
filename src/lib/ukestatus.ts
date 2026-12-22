@@ -89,7 +89,7 @@ export function ukestatusEpost(liste: UkeProsjekt[], o: { firma: string; uke: nu
       : `<tr><td style="padding:4px 0;font-size:13px;color:#5B6275">Ingen frister de neste 7 dagene.</td></tr>`;
     const signaler = p.signaler.map((s) => `<li style="margin:2px 0;font-size:13px;color:${s.niva === "hoy" ? "#B42318" : "#111827"}">${esc(s.hva)}</li>`).join("");
     const nokkel = [
-      `${p.apneSaker} åpne saker`,
+      p.apneSaker === 1 ? "1 åpen sak" : `${p.apneSaker} åpne saker`,
       p.iSpill ? `${kr(p.iSpill)} i spill` : "",
       p.kontraktsverdi != null ? `fakturert ${kr(p.fakturert)} av ${kr(p.kontraktsverdi)}` : "",
       p.forslag ? `${p.forslag} mulig${p.forslag === 1 ? "" : "e"} krav å vurdere` : "",

@@ -12,16 +12,17 @@ try {
 } catch { /* privat modus */ }
 
 // Språket som sist ble brukt på denne enheten (gjelder også innloggingen)
-settSprak(lagretSprak());
+// Ordlista lastes før første visning, så appen ikke blinker på norsk først (maks 1,5 s venting)
+const sprakKlart = Promise.race([settSprak(lagretSprak()), new Promise<void>((r) => setTimeout(r, 1500))]);
 
 // Kundeskjema for serviceoppdrag (uten innlogging)
 const serviceNokkel = new URLSearchParams(location.search).get("service");
 
-createRoot(document.getElementById("root")!).render(
+void sprakKlart.then(() => createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {serviceNokkel ? <ServiceSkjema nokkel={serviceNokkel} /> : <App />}
   </React.StrictMode>,
-);
+));
 
 // Når en ny versjon av appen er lastet ned, last siden på nytt så alle får den med en gang
 if ("serviceWorker" in navigator) {

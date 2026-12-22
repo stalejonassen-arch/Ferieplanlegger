@@ -85,7 +85,7 @@ export function Ukestatus() {
           <div key={p.prosjekt_id} className="item">
             <div style={{ minWidth: 0 }}>
               <div className="t">{p.prosjekt}</div>
-              <div className="s">{[`${p.apneSaker} åpne saker`, p.iSpill ? `${kr(p.iSpill)} i spill` : "", p.forslag ? `${p.forslag} mulige krav å vurdere` : ""].filter(Boolean).join(" · ")}</div>
+              <div className="s">{[p.apneSaker === 1 ? "1 åpen sak" : `${p.apneSaker} åpne saker`, p.iSpill ? `${kr(p.iSpill)} i spill` : "", p.forslag ? `${p.forslag} ${p.forslag === 1 ? "mulig" : "mulige"} krav å vurdere` : ""].filter(Boolean).join(" · ")}</div>
               {p.signaler.map((s, i) => <div key={i} className="s" style={s.niva === "hoy" ? { color: "var(--danger, #B42318)", fontWeight: 700 } : undefined}>{s.hva}</div>)}
             </div>
             <div className="acts"><button className="btn sm" onClick={() => apneProsjektDel(p.prosjekt_id, "kontrakt")}>Åpne</button></div>

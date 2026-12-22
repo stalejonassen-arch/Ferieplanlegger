@@ -27,7 +27,7 @@ export function Endringsregister({ k, apne }: { k: NsKontrakt; apne: (sakId: str
     <section className="panel">
       <h2 style={{ margin: 0 }}>Endringsregister</h2>
       <p className="small muted" style={{ margin: 0 }}>Endringer og krav på kontrakten, med tilleggene som hører til. På NS-prosjekter godkjennes tillegget av byggherrens representant, ikke av kunden på skjermen.</p>
-      <div className="legend">
+      <div className="legend" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         <div><span className="label">Krevd</span><span className="v">{kr(reg.sum.krav)}</span><span className="small muted">eks. mva</span></div>
         <div><span className="label">Godkjent</span><span className="v">{kr(reg.sum.godkjent)}</span><span className="small muted">eks. mva</span></div>
         <div><span className="label">Fakturert</span><span className="v">{kr(reg.sum.fakturert)}</span><span className="small muted">eks. mva</span></div>
@@ -167,7 +167,7 @@ export function SakTillegg({ k, sakId }: { k: NsKontrakt; sakId: string }) {
   return (
     <section className="panel">
       <h2 style={{ margin: 0 }}>Tillegg på saken</h2>
-      <div className="legend">
+      <div className="legend" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         <div><span className="label">Godkjent</span><span className="v">{kr(rad.godkjent)}</span><span className="small muted">eks. mva</span></div>
         <div><span className="label">Venter på godkjenning</span><span className="v">{kr(rad.venter)}</span><span className="small muted">eks. mva</span></div>
         {rad.fakturert > 0 && <div><span className="label">Fakturert</span><span className="v">{kr(rad.fakturert)}</span><span className="small muted">eks. mva</span></div>}

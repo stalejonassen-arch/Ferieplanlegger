@@ -13,6 +13,9 @@ describe("vurderTekst", () => {
     ["Styret vil ha annen farge på beslagene", "Arbeid utenfor beskrivelsen", "irregulaer"],
     ["Feil på tegning for balkong 3", "Manglende eller feil underlag", "medvirkning"],
     ["Venter på svar fra arkitekten om rekkverk", "Manglende eller feil underlag", "medvirkning"],
+    ["Ingen forsinkelser på morgenen, men ventet på kran etter lunsj", "Venting og hindringer", "medvirkning"],
+    ["Czekaliśmy 3 godziny na rusztowanie", "Venting og hindringer", "medvirkning"],
+    ["Brak rysunków balkonu", "Manglende eller feil underlag", "medvirkning"],
     ["Ventet 3 timer på stillaset", "Venting og hindringer", "medvirkning"],
     ["Rørleggeren var ikke ferdig på badet", "Venting og hindringer", "medvirkning"],
     ["Fant råte i svillen under vinduet", "Uforutsette forhold", "annet"],
@@ -24,7 +27,8 @@ describe("vurderTekst", () => {
   });
 
   it("vanlig arbeid gir ikke forslag", () => {
-    for (const t of ["Montert kledning på østveggen.", "Lektet og beiset vindskier.", "Rydding og avfall til container", ""])
+    for (const t of ["Montert kledning på østveggen.", "Lektet og beiset vindskier.", "Rydding og avfall til container", "", "Ingen venting i dag", "Uten forsinkelser", "Hengt opp stoppeklosser og heftet duk",
+      "Montert ventilasjon", "Fant ikke råte", "Bytte ut skruer i lister"])
       expect(vurderTekst(t)).toBeNull();
   });
 });
@@ -59,7 +63,7 @@ describe("kravForslag", () => {
     const [f] = kravForslag(k, { ...tom, dagbok: [db("d1", "2026-12-18", "Montert kledning.", "Ventet over 3 timer på at stillaset på gavlen ble flyttet.")] }, idag);
     const s = sakFraForslag(f!);
     expect(s).toMatchObject({ type: "medvirkning", tittel: "Ventet over 3 timer på at stillaset på gavlen ble flyttet.", dagbok_id: "d1", avvik_id: null });
-    expect(s.beskrivelse).toContain("(Fra dagboken 2026-12-18.)");
+    expect(s.beskrivelse).toBe("Montert kledning.");
     expect(new Date(s.oppdaget).getDate()).toBe(18);
   });
 });

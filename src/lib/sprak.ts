@@ -1,9 +1,7 @@
 // Språk i brukerflaten. Norsk er grunnspråket; for polsk, engelsk og litauisk oversettes teksten på skjermen fortløpende
 // (tekstnoder og placeholder/title/aria-label), slik at alle visninger får det uten å endre hver komponent.
 // Det de ansatte selv skriver (prosjektnavn, kommentarer o.l.) treffer ikke ordlista og står urørt.
-import { EN_MALER, EN_TEKST } from "./en";
-import { LT_MALER, LT_TEKST } from "./lt";
-import { PL_MALER, PL_TEKST } from "./pl";
+// Ordlistene er store og lastes bare når språket er valgt, så appen starter raskere for dem som bruker norsk.
 
 export type Sprak = "nb" | "pl" | "en" | "lt";
 export const SPRAK: Record<Sprak, string> = { nb: "Norsk", pl: "Polski", en: "English", lt: "Lietuvių" };
@@ -12,11 +10,15 @@ export const erSprak = (s: unknown): s is Sprak => typeof s === "string" && s in
 
 let aktivt: Sprak = "nb";
 let observer: MutationObserver | null = null;
-const ORDBOK: Record<Exclude<Sprak, "nb">, { tekst: Record<string, string>; maler: [string, string][] }> = {
-  pl: { tekst: PL_TEKST, maler: PL_MALER }, en: { tekst: EN_TEKST, maler: EN_MALER }, lt: { tekst: LT_TEKST, maler: LT_MALER },
+type Ordbok = { tekst: Record<string, string>; maler: [string, string][] };
+const ORDBOK: Partial<Record<Sprak, Ordbok>> = {};
+const HENT: Record<Exclude<Sprak, "nb">, () => Promise<Ordbok>> = {
+  pl: () => import("./pl").then((m) => ({ tekst: m.PL_TEKST, maler: m.PL_MALER })),
+  en: () => import("./en").then((m) => ({ tekst: m.EN_TEKST, maler: m.EN_MALER })),
+  lt: () => import("./lt").then((m) => ({ tekst: m.LT_TEKST, maler: m.LT_MALER })),
 };
 const kompilert = new Map<Sprak, (readonly [RegExp, string])[]>();
-const maler = () => { let m = kompilert.get(aktivt); if (!m) { m = aktivt === "nb" ? [] : ORDBOK[aktivt].maler.map(([rx, ut]) => [new RegExp(rx), ut] as const); kompilert.set(aktivt, m); } return m; };
+const maler = () => { let m = kompilert.get(aktivt); if (!m) { m = (ORDBOK[aktivt]?.maler ?? []).map(([rx, ut]) => [new RegExp(rx), ut] as const); kompilert.set(aktivt, m); } return m; };
 const ATTR = ["placeholder", "title", "aria-label"];
 const MND = /\b(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|aug|sep|okt|nov|des|man|tir|ons|tor|fre|lør|søn|i dag|i går)\b\.?/gi;
 const KORT_PL: Record<string, string> = {
@@ -44,11 +46,12 @@ const KORT: Record<Exclude<Sprak, "nb">, Record<string, string>> = { pl: KORT_PL
 
 /** Oversetter én tekst til det valgte språket, eller gir den tilbake uendret */
 export function oversett(tekst: string): string {
-  if (aktivt === "nb") return tekst;
+  const bok = ORDBOK[aktivt];
+  if (aktivt === "nb" || !bok) return tekst;
   const s = tekst.replace(/\s+/g, " ").trim();
   if (!s) return tekst;
   const fore = tekst.match(/^\s*/)![0], etter = tekst.match(/\s*$/)![0];
-  const direkte = ORDBOK[aktivt].tekst[s];
+  const direkte = bok.tekst[s];
   if (direkte) return fore + direkte + etter;
   for (const [rx, ut] of maler()) if (rx.test(s)) return fore + s.replace(rx, ut).replace(/\$\d/g, "") + etter;
   // Datoer og korte tekster med måned/ukedag, f.eks. «10. okt.» eller «man 6.10»
@@ -81,7 +84,7 @@ function oversettNode(n: Node) {
 }
 
 /** Skru på språket for hele siden. Bytte tilbake til norsk laster siden på nytt. */
-export function settSprak(s: Sprak) {
+export async function settSprak(s: Sprak): Promise<void> {
   if (s === aktivt) return;
   const forrige = aktivt;
   aktivt = s;
@@ -89,6 +92,8 @@ export function settSprak(s: Sprak) {
   document.documentElement.lang = s;
   if (s === "nb" || forrige !== "nb") { observer?.disconnect(); observer = null; if (forrige !== "nb") { location.reload(); return; } }
   if (s === "nb") return;
+  try { ORDBOK[s] ??= await HENT[s](); } catch { if (aktivt === s) aktivt = "nb"; return; } // uten nett: norsk til neste forsøk
+  if (aktivt !== s) return;
   oversettNode(document.body);
   observer = new MutationObserver((ms) => {
     for (const m of ms) {

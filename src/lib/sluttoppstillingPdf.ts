@@ -45,7 +45,7 @@ export async function lagSluttoppstilling(d: SluttoppstillingData, fonter?: Part
   const fl = new Flyt(st);
   fl.sider.push(f);
   fl.nySide();
-  if (d.utkast) fl.boks("Dette er et utkast laget av ByggLogg. Gå gjennom tallene og forbeholdene før sluttoppstillingen sendes byggherren.", { tittel: "Utkast", farge: ORANSJE, str: 10 });
+  if (d.utkast) fl.boks("Dette er et utkast laget av ByggLogg. Merk sluttoppstillingen som sendt i appen for å fjerne utkastmerket. Gå gjennom tallene og forbeholdene før sluttoppstillingen sendes byggherren.", { tittel: "Utkast", farge: ORANSJE, str: 10 });
 
   // Oppstillingen
   fl.overskrift("Oppstilling", "liste", 80);

@@ -56,6 +56,11 @@ describe("fristmotoren", () => {
       [{ id: "1", type: "sluttfrist", tittel: "Ferdig fasade", dato: "2027-03-01", dagmulkt: true, ferdig: false },
        { id: "2", type: "delfrist", tittel: "Stillas ned", dato: "2027-02-01", dagmulkt: false, ferdig: true }], "2027-02-27");
     expect(f.map((x) => x.hva)).toEqual(["Ferdig fasade (dagmulkt)", "Send sluttoppstilling med alle krav og forbehold"]);
+    // Et forbehold på en sak (her eller på en annen kontrakt) fjerner ikke fristen – det gjør bare «sendt» på kontrakten
+    const o = { id: "x", standard: "8405" as const, overtakelse: "2026-12-01", sluttfrist: null, varsel_dager: 5 };
+    const fb = [{ sak_id: "annen", retning: "ut" as const, type: "forbehold" as const, sendt: "2026-11-01T09:00:00Z", svar_tid: null }];
+    expect(frister(o, [], fb, [], "2026-12-10")).toHaveLength(1);
+    expect(frister({ ...o, sluttoppstilling_sendt: "2026-12-09" }, [], fb, [], "2026-12-10")).toHaveLength(0);
     expect(f[1]!.dato).toBe("2027-05-15");
   });
 });

@@ -29,7 +29,7 @@ export function KontraktOkonomiDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt;
       )}
       {o.signaler.length === 0 && <p className="small" style={{ margin: 0 }}>Ingen signaler: timer, fakturering og tillegg ser ut til å henge sammen.</p>}
 
-      <div className="legend">
+      <div className="legend" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         <div><span className="label">Kontraktsverdi</span><span className="v">{o.kontraktsverdi != null ? kr(o.kontraktsverdi) : "–"}</span>
           {o.godkjenteTillegg > 0 && o.kontraktssum != null && <span className="small muted">{kr(o.kontraktssum)} + tillegg {kr(o.godkjenteTillegg)}</span>}</div>
         <div><span className="label">Fakturert</span><span className="v">{kr(o.fakturert)}</span>{o.andelFakturert != null && <span className="small muted">{pst(o.andelFakturert)}</span>}</div>

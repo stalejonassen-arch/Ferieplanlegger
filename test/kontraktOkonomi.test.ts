@@ -60,12 +60,12 @@ describe("kontraktOkonomi", () => {
 
   it("gir signal for tillegg som har ventet lenge og varslede saker uten beløp", () => {
     const o = kontraktOkonomi(k, {
-      prosjekt, kalkyle: 400, timer: [], saker: [sak("s1", 1, "varslet", null)],
+      prosjekt, kalkyle: 400, timer: [], saker: [sak("s1", 1, "varslet", null), sak("s2", 2, "varslet", null)],
       tillegg: [till("t1", "utkast", 24_500, 22, "s1", "2026-11-20T10:00:00Z"), till("t2", "utkast", 5_000, 2, null, "2026-12-18T10:00:00Z")],
     }, idag);
     const hva = o.signaler.map((s) => s.hva);
     expect(hva).toContain("1 tillegg har ventet på byggherren i over 14 dager");
-    expect(hva).toContain("Sak 1 er varslet uten beløp");
+    expect(hva).toContain("Sak 2 er varslet uten beløp");
     expect(o.signaler.find((s) => s.hva.startsWith("1 tillegg"))?.sak_id).toBe("s1");
   });
 

@@ -19,6 +19,7 @@ import { SakSide } from "./NsSak";
 import { Endringsregister } from "./Endringsregister";
 import { KontraktOkonomiDel } from "./KontraktOkonomi";
 import { KravForslagDel } from "./KravForslag";
+import { kravForslag } from "../lib/kravForslag";
 import { SluttoppgjorDel } from "./Sluttoppgjor";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
@@ -32,12 +33,13 @@ export function presserendeFrister(d: ReturnType<typeof useApp>["d"], prosjektId
 }
 
 export function KontraktDel({ p }: { p: Prosjekt }) {
-  const { d } = useApp();
+  const { d, idag } = useApp();
   const planlegger = usePlanlegger();
+  const [fane, setFane] = useState<KontraktFane>("folg");
   const k = (d.kontrakter ?? []).find((x) => x.prosjekt_id === p.id);
   const [endre, setEndre] = useState(false);
   const [sakId, setSakId] = useState<string | null>(null);
-  useEffect(() => { setEndre(false); setSakId(null); }, [p.id]);
+  useEffect(() => { setEndre(false); setSakId(null); setFane("folg"); }, [p.id]);
   const sak = k && sakId ? (d.nsSaker ?? []).find((s) => s.id === sakId && s.kontrakt_id === k.id) : undefined;
 
   if (!k || endre) {
@@ -45,20 +47,47 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
     return <KontraktSkjemaDel p={p} k={k} lukk={() => setEndre(false)} />;
   }
   if (sak) return <SakSide k={k} s={sak} tilbake={() => setSakId(null)} />;
+  // Snekkeren: det han skal bruke først (melde og se saker), kontrakten nederst
+  if (!planlegger) return (
+    <>
+      <MeldHendelse prosjektId={p.id} />
+      <Fristliste k={k} apne={setSakId} />
+      <Saker k={k} apne={setSakId} />
+      <Kontraktskort k={k} endre={() => setEndre(true)} />
+    </>
+  );
+  const antall: Record<KontraktFane, number> = {
+    folg: presserendeFrister(d, p.id, idag) + kravForslag(k, { dagbok: d.dagbok, avvik: d.avvik, timer: d.timer, saker: d.nsSaker ?? [], avvist: d.nsForslagAvvist ?? [] }, idag).length,
+    okonomi: 0, kontrakt: 0,
+  };
   return (
     <>
-      <Kontraktskort k={k} endre={() => setEndre(true)} />
-      {planlegger && <KontraktOkonomiDel k={k} p={p} apne={setSakId} />}
-      <Fristliste k={k} apne={setSakId} />
-      {planlegger && <KravForslagDel k={k} apne={setSakId} />}
-      <MeldHendelse prosjektId={p.id} />
-      <Saker k={k} apne={setSakId} />
-      {planlegger && <Endringsregister k={k} apne={setSakId} />}
-      {planlegger && <SluttoppgjorDel k={k} p={p} apne={setSakId} />}
-      {planlegger && <Kontraktsfrister k={k} />}
+      <nav className="tabs undertabs" role="tablist" aria-label="Kontrakt">
+        {(Object.keys(FANER) as KontraktFane[]).map((f) => (
+          <button key={f} type="button" role="tab" aria-selected={fane === f} onClick={() => setFane(f)}>{FANER[f]}{antall[f] > 0 && <span className="badge">{antall[f]}</span>}</button>
+        ))}
+      </nav>
+      {fane === "folg" && <>
+        <Fristliste k={k} apne={setSakId} />
+        <KravForslagDel k={k} apne={setSakId} />
+        <Saker k={k} apne={setSakId} />
+        <MeldHendelse prosjektId={p.id} />
+      </>}
+      {fane === "okonomi" && <>
+        <KontraktOkonomiDel k={k} p={p} apne={setSakId} />
+        <Endringsregister k={k} apne={setSakId} />
+        <SluttoppgjorDel k={k} p={p} apne={setSakId} />
+      </>}
+      {fane === "kontrakt" && <>
+        <Kontraktskort k={k} endre={() => setEndre(true)} />
+        <Kontraktsfrister k={k} />
+      </>}
     </>
   );
 }
+
+type KontraktFane = "folg" | "okonomi" | "kontrakt";
+const FANER: Record<KontraktFane, string> = { folg: "Følg opp", okonomi: "Økonomi", kontrakt: "Kontrakten" };
 
 // ------------------------------------------------------------ Kontraktskortet
 

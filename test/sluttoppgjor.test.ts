@@ -38,6 +38,12 @@ describe("sluttoppgjor", () => {
     expect(s.linjer.some((l) => l.tekst.startsWith("Sak 6"))).toBe(false);
   });
 
+  it("beholder godkjente tillegg på lukkede og avviste saker, og på saker som er borte", () => {
+    const x = sluttoppgjor(k, { saker: [sak("s1", 1, "lukket", null), sak("s2", 2, "avvist", 40_000)], varsler: [], tillegg: [till("t1", "signert", 30_000, "s1"), till("t2", "signert", 10_000, "s2"), till("t3", "signert", 5_000, "borte")] });
+    expect(x.godkjent).toBe(45_000);
+    expect(x.avvist).toBe(30_000);
+  });
+
   it("viser historikken på saken og advarer om det som mangler", () => {
     const l2 = s.linjer.find((l) => l.tekst === "Sak 2: Sak 2");
     expect(l2?.historikk).toEqual([{ dato: "2026-10-03", hva: "Varsel sendt" }, { dato: "2026-10-10", hva: "Svar fra byggherren" }]);
@@ -52,9 +58,10 @@ describe("sluttoppgjor", () => {
     expect(x.advarsler.some((a) => a.startsWith("Sak 1 har verken"))).toBe(false);
   });
 
-  it("er sendt når forbehold er sendt, og uten overtakelse er det ingen frist", () => {
+  it("er sendt bare når den er merket sendt (et forbehold på en sak er ikke nok), og uten overtakelse er det ingen frist", () => {
     const x = sluttoppgjor({ ...k, overtakelse: null }, { saker: [sak("s1", 1, "krav", 1000)], varsler: [varsel("s1", "forbehold", "ut", "2026-12-10")], tillegg: [] });
-    expect(x.sendt).toBe(true);
+    expect(x.sendt).toBe(false);
+    expect(sluttoppgjor({ ...k, sluttoppstilling_sendt: "2027-01-10" }, { saker: [], varsler: [], tillegg: [] }).sendt).toBe(true);
     expect(x.frist).toBeNull();
     expect(x.advarsler.at(-1)).toMatch(/Overtakelsen er ikke registrert/);
   });

@@ -2,7 +2,7 @@
 // og foreslår saker når teksten tyder på noe som kan gi krav på tid eller penger: venting, endringer,
 // manglende underlag, arbeid utenfor beskrivelsen, uforutsette forhold eller forsering.
 // Det er bare forslag. Prosjektleder avgjør om det blir en sak, og appen avgjør ingen juridiske spørsmål.
-import { leggTil, type NsKontrakt, type NsSak, type SakType } from "./ns.ts";
+import { delMelding, leggTil, type NsKontrakt, type NsSak, type SakType } from "./ns.ts";
 
 export type ForslagKilde = "dagbok" | "avvik" | "timer";
 export type KravForslag = {
@@ -20,34 +20,42 @@ export type KravForslag = {
   dagerIgjen: number;
 };
 
-type Regel = { grunn: string; type: SakType; ord: RegExp };
-/** Reglene, viktigste først. Første regel som treffer bestemmer type og grunn. */
+type Regel = { grunn: string; type: SakType; ord: string };
+/** Reglene, viktigste først. Første regel som treffer bestemmer type og grunn. Et treff starter alltid på starten av et ord;
+ *  «(?!\p{L})» betyr at ordet også må slutte der. Norsk og polsk, siden dagbok og timer skrives på begge. */
 export const REGLER: Regel[] = [
   { grunn: "Arbeid utenfor beskrivelsen", type: "irregulaer",
-    ord: /\b(ikke (med )?i (beskrivelsen|kontrakten|tilbudet)|utenfor (beskrivelsen|kontrakten)|ekstraarbeid|(bygge?leder|byggherren?|styret|kunden|tiltakshaver(en)?|arkitekt(en)?|rådgiver(en)?) (ba|bad|vil ha|ønsker|ønsket|sa|krever|krevde|beordret|påla)|ble bedt om|pålegg|ekstra (lekting|arbeid|jobb|beslag|isolasjon|kledning|lag))/i },
+    ord: String.raw`ikke (?:med )?i (?:beskrivelsen|kontrakten|tilbudet)|utenfor (?:beskrivelsen|kontrakten)|ekstraarbeid|(?:bygge?leder(?:en)?|byggherren?|styret|kunden|tiltakshaver(?:en)?|arkitekt(?:en)?|rådgiver(?:en)?) (?:ba|bad|vil ha|ønsker|ønsket|krever|krevde|beordret|påla)(?!\p{L})|ble bedt om|pålegg(?!\p{L})|ekstra (?:lekting|arbeid|jobb|beslag|isolasjon|kledning|lag)|poza (?:opisem|umową)|(?:kierownik|inwestor|klient) (?:kazał|prosił|poprosił|chce)|dodatkow\p{L}+ (?:prac|robot)\p{L}*` },
   { grunn: "Plunder og heft", type: "plunder_heft",
-    ord: /\b(plunder|heft|forstyrr(else|et|elser)|flytte(t)? (stillas|rigg|materialer) (flere ganger|igjen)|måtte vente igjen|mye (venting|frem og tilbake))/i },
+    ord: String.raw`plunder|heft(?!\p{L})|forstyrr(?:else|et|elser)|flytte(?:t)? (?:stillas|rigg|materialer)\p{L}* (?:flere ganger|igjen)|måtte vente igjen|mye (?:venting|frem og tilbake)` },
   { grunn: "Endring", type: "irregulaer",
-    ord: /\b(endring(en|er)?|endret|endre på|bytte(t)? (til|ut)|ny(e)? løsning|annen løsning|ombestem)/i },
+    ord: String.raw`endring(?:en|er)?(?!\p{L})|endret|endre på|bytte(?:t)? til|nye? løsning|annen løsning|ombestem|zmian\p{L}+ (?:projektu|rysunk\p{L}+)` },
   { grunn: "Manglende eller feil underlag", type: "medvirkning",
-    ord: /\b(mangle[rt]? (tegning|tegninger|beskrivelse|avklaring|mål|underlag|beslutning|svar)|tegning(er|ene)? (mangler|er feil|stemmer ikke)|feil (på|i) tegning|uklar(t)? (beskrivelse|tegning)|motstrid|venter på (svar|avklaring|tegning|beslutning)|ikke avklart)/i },
+    ord: String.raw`mangle[rt]? (?:tegning|beskrivelse|avklaring|mål(?!\p{L})|underlag|beslutning|svar)|tegning(?:er|ene|en)? (?:mangler|er feil|stemmer ikke)|feil (?:på|i) tegning|uklart? (?:beskrivelse|tegning)|motstrid|vente[rt]? på (?:svar|avklaring|tegning|beslutning)|ikke avklart|brak (?:rysunk|projektu|decyzji|odpowiedzi)` },
   { grunn: "Venting og hindringer", type: "medvirkning",
-    ord: /\b(vent(er|et|a|ing|etid)|stopp(et|a)?|stans(et)?|kunne ikke (starte|fortsette|jobbe|komme)|fikk ikke (startet|tilgang|jobbet|levert)|ikke (klart|ferdig) (for oss|til oss)|annen entreprenør|andre (fag|entreprenører)|(rørlegger|elektriker|maler|murer)(en)? (var )?ikke ferdig|stengt|ingen tilgang|forsinke(t|lse))/i },
+    ord: String.raw`vent(?:er|et|a|ing|etid|t)(?!\p{L})|stopp(?:et|a)(?!\p{L})|stans(?:et)?(?!\p{L})|kunne ikke (?:starte|fortsette|jobbe|komme)|fikk ikke (?:startet|tilgang|jobbet|levert)|ikke (?:klart|ferdig) (?:for|til) oss|annen entreprenør|(?:rørlegger|elektriker|maler|murer)(?:en)? (?:var |er )?ikke ferdig|ingen tilgang|forsinke(?:t|lse)|czeka(?:nie|ł|łem|li|liśmy|my|m)(?!\p{L})|przestój|opóźnieni|brak dostępu` },
   { grunn: "Uforutsette forhold", type: "annet",
-    ord: /\b(råte|råtten|skjult(e)? skade|uforutsett|asbest|fuktskade|muggsopp|sopp|vannskade|dårligere enn (antatt|forventet)|ikke som (antatt|forventet))/i },
+    ord: String.raw`råte|råtten|skjulte? skade|uforutsett|asbest|fuktskade|muggsopp|sopp(?!\p{L})|vannskade|dårligere enn (?:antatt|forventet)|ikke som (?:antatt|forventet)|zgni[lł]|pleśń|azbest` },
   { grunn: "Økte mengder", type: "mengde",
-    ord: /\b(mer enn (beskrevet|antatt|i beskrivelsen)|større mengde|flere (m2|m²|meter|lm) enn|mengden(e)? (er )?større)/i },
+    ord: String.raw`mer enn (?:beskrevet|antatt|i beskrivelsen)|større mengde|flere (?:m2|m²|meter|lm) enn|mengden?e? (?:er )?større` },
   { grunn: "Forsering", type: "forsering",
-    ord: /\b(forser(e|ing|t)|jobbe(t)? (helg|kveld|overtid)|overtid for å|ta igjen|for å rekke fristen|innhente forsinkelse)/i },
+    ord: String.raw`forser(?:e|ing|t|er)(?!\p{L})|jobbe(?:t)? (?:helg|kveld|overtid)|overtid for å|for å rekke fristen|innhente forsinkelse` },
 ];
+// Uten «lookbehind» i uttrykkene: eldre iPhoner (før iOS 16.4) støtter det ikke, og da ville hele appen stoppet
+const REGEX = REGLER.map((r) => new RegExp(String.raw`(^|[^\p{L}\d])(${r.ord})`, "giu"));
+/** «Ingen venting», «uten forsinkelser», «ikke noe råte»: det motsatte av et krav */
+const NEKTET = /(?:^|[^\p{L}])(?:ingen|ingenting|ikke|uten|verken|bez)\s+(?:noen|noe|mer|flere|store|større)?\s*$/iu;
 
 /** Finn den første regelen som treffer teksten */
 export function vurderTekst(tekst: string): { grunn: string; type: SakType; treff: string } | null {
   const t = tekst.replace(/\s+/g, " ").trim();
   if (!t) return null;
-  for (const r of REGLER) {
-    const m = t.match(r.ord);
-    if (m) return { grunn: r.grunn, type: r.type, treff: m[0].trim() };
+  for (const [i, r] of REGLER.entries()) {
+    for (const m of t.matchAll(REGEX[i]!)) {
+      const fra = m.index + m[1]!.length, treff = m[2]!;
+      if (NEKTET.test(t.slice(0, fra)) || /^\s+ikke(?!\p{L})/iu.test(t.slice(fra + treff.length))) continue;
+      return { grunn: r.grunn, type: r.type, treff: treff.trim() };
+    }
   }
   return null;
 }
@@ -97,16 +105,12 @@ export function kravForslag(
   return ut.sort((a, b) => a.dagerIgjen - b.dagerIgjen || b.dato.localeCompare(a.dato));
 }
 
-/** Teksten som fylles inn i «Opprett sak» fra forslaget: første linje blir tittel */
-/** Saken får «oppdaget» lik dagen det skjedde (kl. 12 lokal tid), siden varslingsfristen regnes derfra. */
+/** Det som fylles inn i «Opprett sak» fra forslaget. Teksten går videre til varselbrevet, så den gjentas ikke i beskrivelsen og
+ *  får ingen interne merknader. «Oppdaget» er dagen det skjedde (kl. 12 lokal tid), siden varslingsfristen regnes derfra. */
 export function sakFraForslag(f: KravForslag): { type: SakType; tittel: string; beskrivelse: string; dagbok_id: string | null; avvik_id: string | null; oppdaget: string } {
-  const linjer = f.tekst.split("\n").map((s) => s.trim()).filter(Boolean);
-  let tittel = linjer[0] ?? f.grunn;
-  if (tittel.length > 80) { const i = tittel.lastIndexOf(" ", 77); tittel = `${tittel.slice(0, i > 40 ? i : 77).trimEnd()} …`; }
-  const kildeTekst = f.kilde === "dagbok" ? "dagboken" : f.kilde === "avvik" ? "avviket" : "timeføringen";
+  const { tittel, beskrivelse } = delMelding(f.tekst);
   return {
-    type: f.type, tittel, oppdaget: new Date(`${f.dato}T12:00:00`).toISOString(),
-    beskrivelse: `${f.tekst}\n\n(Fra ${kildeTekst} ${f.dato}.)`,
+    type: f.type, tittel: tittel || f.grunn, beskrivelse, oppdaget: new Date(`${f.dato}T12:00:00`).toISOString(),
     dagbok_id: f.kilde === "dagbok" ? f.kilde_id : null,
     avvik_id: f.kilde === "avvik" ? f.kilde_id : null,
   };

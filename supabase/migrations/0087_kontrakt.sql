@@ -15,6 +15,7 @@ create table public.kontrakter (
   dagmulkt_promille     numeric(5,2) check (dagmulkt_promille is null or dagmulkt_promille between 0 and 100),
   sluttfrist            date,
   overtakelse           date,
+  sluttoppstilling_sendt date,                        -- når sluttoppstillingen ble sendt byggherren
   sikkerhet             text not null default '',
   bh_navn               text not null default '',   -- byggherrens representant
   bh_epost              text not null default '',

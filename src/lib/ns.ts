@@ -56,7 +56,9 @@ export function epostHolder(std: Standard, avtalt: boolean): boolean {
 // ---------------------------------------------------------------------------
 // Fristmotoren
 // ---------------------------------------------------------------------------
-export type Kontrakt = { id: string; standard: Standard; overtakelse: string | null; sluttfrist: string | null; varsel_dager: number };
+export type Kontrakt = { id: string; standard: Standard; overtakelse: string | null; sluttfrist: string | null; varsel_dager: number;
+  /** Når sluttoppstillingen ble sendt byggherren. Bare denne fjerner fristen – et forbehold på en enkeltsak gjør det ikke. */
+  sluttoppstilling_sendt?: string | null };
 export type Sak = { id: string; nr: number; type: SakType; tittel: string; oppdaget: string; status: SakStatus };
 export type Varsel = { sak_id: string; retning: "ut" | "inn"; type: "varsel" | "krav" | "svar" | "innsigelse" | "forbehold"; sendt: string | null; svar_tid: string | null };
 export type KFrist = { id: string; type: string; tittel: string; dato: string; dagmulkt: boolean; ferdig: boolean };
@@ -110,8 +112,7 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
     legg({ hva: f.tittel + (f.dagmulkt ? " (dagmulkt)" : ""), dato: f.dato, preklusiv: false });
   }
   if (k.overtakelse) {
-    const sluttoppgjorSendt = varsler.some((x) => x.retning === "ut" && x.type === "forbehold" && x.sendt);
-    if (!sluttoppgjorSendt) legg({ hva: "Send sluttoppstilling med alle krav og forbehold", dato: leggTilMnd(k.overtakelse, 2), preklusiv: true });
+    if (!k.sluttoppstilling_sendt) legg({ hva: "Send sluttoppstilling med alle krav og forbehold", dato: leggTilMnd(k.overtakelse, 2), preklusiv: true });
   }
   const rang: Record<Niva, number> = { over: 0, idag: 1, snart: 2, ok: 3 };
   return ut.sort((a, b) => rang[a.niva] - rang[b.niva] || a.dato.localeCompare(b.dato));

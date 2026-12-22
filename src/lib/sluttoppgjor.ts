@@ -41,7 +41,7 @@ const sakStatus = (s: NsSak["status"]): LinjeStatus | null =>
   s === "avklart" ? "godkjent" : s === "avvist" ? "avvist" : s === "bestridt" ? "bestridt" : s === "lukket" ? null : "krevd";
 
 export function sluttoppgjor(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "overtakelse">,
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "overtakelse" | "sluttoppstilling_sendt">,
   x: { saker: NsSak[]; varsler: NsVarsel[]; tillegg: RegTillegg[]; ordrer?: OkonomiOrdre[]; egetKundenr?: number | null },
 ): Sluttoppgjor {
   const saker = x.saker.filter((s) => s.kontrakt_id === k.id).sort((a, b) => a.nr - b.nr);
@@ -53,7 +53,6 @@ export function sluttoppgjor(
 
   for (const s of saker) {
     const st = sakStatus(s.status);
-    if (!st) continue;
     const v = x.varsler.filter((y) => y.sak_id === s.id);
     const historikk: SluttLinje["historikk"] = [];
     for (const y of v) {
@@ -67,6 +66,7 @@ export function sluttoppgjor(
     const info = { id: s.id, nr: s.nr, tittel: s.tittel, type: s.type, status: s.status };
     // Godkjent tillegg på saken teller som godkjent; resten av kravet står som krevd/bestridt
     if (godkjentPaSak > 0) linjer.push({ sak: info, tekst: `Sak ${s.nr}: ${s.tittel}`, status: "godkjent", belop: godkjentPaSak, dager: st === "godkjent" ? s.dager : null, historikk });
+    if (!st) continue; // lukket sak: bare det som er godkjent, er med
     // Uten beløp på saken: tillegg på saken som venter på byggherren er kravet
     const venter = sakTillegg.filter((t) => t.status === "utkast").reduce((n, t) => n + pris(t), 0);
     const rest = s.belop != null ? s.belop - godkjentPaSak : venter > 0 ? venter : null;
@@ -81,7 +81,7 @@ export function sluttoppgjor(
     }
   }
   // Tillegg uten sak
-  for (const t of tl.filter((t) => !t.sak_id && t.status !== "avvist")) {
+  for (const t of tl.filter((t) => (!t.sak_id || !saker.some((s) => s.id === t.sak_id)) && t.status !== "avvist")) {
     linjer.push({ tekst: `Tillegg: ${t.tittel}`, status: godkjentT(t) ? "godkjent" : "krevd", belop: t.pris, dager: null, historikk: [] });
     if (t.status === "utkast") advarsler.push(`Tillegget «${t.tittel}» er ikke godkjent av byggherren.`);
   }
@@ -93,7 +93,7 @@ export function sluttoppgjor(
   const sluttsum = k.kontraktssum != null ? k.kontraktssum + godkjent + krevd + bestridt : null;
   const dagerKrevd = linjer.filter((l) => l.status === "krevd" || l.status === "bestridt").reduce((n, l) => n + (l.dager ?? 0), 0);
   const dagerGodkjent = linjer.filter((l) => l.status === "godkjent").reduce((n, l) => n + (l.dager ?? 0), 0);
-  const sendt = x.varsler.some((y) => saker.some((s) => s.id === y.sak_id) && y.retning === "ut" && y.type === "forbehold" && y.sendt);
+  const sendt = !!k.sluttoppstilling_sendt;
   if (k.kontraktssum == null) advarsler.unshift("Kontraktssummen mangler – legg den inn på kontrakten.");
   if (!k.overtakelse) advarsler.push("Overtakelsen er ikke registrert. Fristen for sluttoppstillingen regnes fra overtakelsen.");
 
