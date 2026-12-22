@@ -225,7 +225,7 @@ export function Sjekklister({ p }: { p: Prosjekt }) {
             <p className="small muted" style={{ margin: 0 }}>
               {tall.godkjent} godkjent · {tall.signert} venter på kontroll · {tall.pagaar} påbegynt · {tall.planlagt} planlagt
               {tall.forsinket ? <b style={{ color: "var(--warn)" }}> · {tall.forsinket} over fristen</b> : null}
-              {tall.aapneAvvik ? <b style={{ color: "var(--warn)" }}> · {tall.aapneAvvik} åpne avvik</b> : null}
+              {tall.aapneAvvik ? <b style={{ color: "var(--warn)" }}> · {tall.aapneAvvik === 1 ? "1 åpent avvik" : `${tall.aapneAvvik} åpne avvik`}</b> : null}
             </p>
           )}
           {liste.length ? (

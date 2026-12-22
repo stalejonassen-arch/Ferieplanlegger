@@ -64,7 +64,19 @@ function tekst(sprak: string | null, fornavn: string, dager: number, y: number) 
   }
 }
 
+/** Test-kall krever driftsnøkkelen (samme som i visma-sync), siden funksjonen ellers er åpen for pg_cron */
+async function harNoekkel(req: Request) {
+  const gitt = req.headers.get("x-bygglogg-noekkel") ?? "";
+  if (gitt.length < 32) return false;
+  const { data } = await sb.from("drift_noekkel").select("verdi").eq("id", 1).maybeSingle();
+  if (!data?.verdi || data.verdi.length !== gitt.length) return false;
+  let ulik = 0;
+  for (let i = 0; i < gitt.length; i++) ulik |= gitt.charCodeAt(i) ^ data.verdi.charCodeAt(i);
+  return ulik === 0;
+}
+
 Deno.serve(async (req) => {
+  if (new URL(req.url).searchParams.has("test") && !(await harNoekkel(req))) return new Response("ikke tilgang", { status: 403 });
   const naa = new Date();
   const y = naa.getUTCFullYear(), mnd = naa.getUTCMonth() + 1;
   const tvungen = new URL(req.url).searchParams.get("test") === "1"; // bare til leder, for testing

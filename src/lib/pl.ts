@@ -1249,6 +1249,11 @@ export const PL_TEKST: Record<string, string> = {
 "Last ned egenkontroll (PDF)": "Pobierz samokontrolę (PDF)",
 "Påbegynt": "Rozpoczęta",
 "Signert – venter på kontroll": "Podpisana – czeka na kontrolę",
+"Stjernemerkede prosjekter (dine) står øverst, så de med aktivitet sist. Trykk på stjernen for å gjøre et prosjekt til ditt.": "Projekty z gwiazdką (Twoje) są na górze, potem te z ostatnią aktywnością. Naciśnij gwiazdkę, aby dodać projekt do swoich.",
+"Før tilbud hos kunden, underveis på jobben, eller overtakelse når jobben er ferdig. Mål, bilder, notater og kundens signatur samlet – og rapport som PDF.": "Przed ofertą u klienta, w trakcie pracy lub przy odbiorze po zakończeniu. Wymiary, zdjęcia, notatki i podpis klienta w jednym miejscu – oraz raport PDF.",
+"Registrer tilbudene dere sender, så kommer de på lista etter en uke uten kontakt. Når kunden takker ja, merker du tilbudet vunnet og kan lage prosjektet med ett trykk.": "Rejestruj wysłane oferty, a pojawią się na liście po tygodniu bez kontaktu. Gdy klient się zgodzi, oznacz ofertę jako wygraną i utwórz projekt jednym kliknięciem.",
+"1 åpent avvik": "1 otwarte odchylenie",
+"1 bilde": "1 zdjęcie",
 };
 export const PL_MALER: [string, string][] = [
 ["^Skriv dagbok for (.+)\\?$", "Napisać dziennik dla $1?"],
