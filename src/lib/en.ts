@@ -1260,7 +1260,12 @@ export const EN_TEKST: Record<string, string> = {
 "Overlevert av –": "Handed over by –",
 "Mottatt av kunde": "Received by customer",
 "Sted og dato": "Place and date",
-"F.eks. Takk for oppdraget! Her er en oppsummering av arbeidet vi har utført.": "E.g. Thank you for the job! Here is a summary of the work we have done."
+"F.eks. Takk for oppdraget! Her er en oppsummering av arbeidet vi har utført.": "E.g. Thank you for the job! Here is a summary of the work we have done.",
+"Stjernemerkede prosjekter (dine) står øverst, så de med aktivitet sist. Trykk på stjernen for å gjøre et prosjekt til ditt.": "Starred projects (yours) come first, then those with the latest activity. Tap the star to make a project yours.",
+"Før tilbud hos kunden, underveis på jobben, eller overtakelse når jobben er ferdig. Mål, bilder, notater og kundens signatur samlet – og rapport som PDF.": "Before the quote at the customer's, during the job, or handover when the job is done. Measurements, photos, notes and the customer's signature in one place – and a PDF report.",
+"Registrer tilbudene dere sender, så kommer de på lista etter en uke uten kontakt. Når kunden takker ja, merker du tilbudet vunnet og kan lage prosjektet med ett trykk.": "Register the quotes you send and they appear on the list after a week without contact. When the customer accepts, mark the quote as won and create the project with one tap.",
+"1 åpent avvik": "1 open deviation",
+"1 bilde": "1 photo",
 };
 export const EN_MALER: [string, string][] = [
 ["^Skriv dagbok for (.+)\\?$", "Write the site diary for $1?"],

@@ -151,7 +151,7 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
                             {" "}<button className="btn sm" style={{ marginLeft: 6 }} onClick={() => kjor(() => api.settFakturertFull(p.id, true), `${p.navn} er merket ferdig fakturert`)}>Merk som fakturert</button></div>) : null; })()}
                         {sist.get(p.id) && <div className="small muted">Sist aktivitet {kortDato(sist.get(p.id)!)}{mine.has(p.id) ? " · du har ført timer her" : ""}</div>}
                         {(() => { const n = d.avvik.filter((a) => a.prosjekt_id === p.id && a.status !== "lukket").length; const b = d.bilder.filter((x) => x.prosjekt_id === p.id).length;
-                          return (n || b) ? <div className="small muted">{b ? `${b} bilder` : ""}{n && b ? " · " : ""}{n ? <span style={{ color: "var(--warn)" }}>{n} åpne avvik</span> : ""}</div> : null; })()}</td>
+                          return (n || b) ? <div className="small muted">{b ? (b === 1 ? "1 bilde" : `${b} bilder`) : ""}{n && b ? " · " : ""}{n ? <span style={{ color: "var(--warn)" }}>{n === 1 ? "1 åpent avvik" : `${n} åpne avvik`}</span> : ""}</div> : null; })()}</td>
                       {(() => { const st = timeStatus(b, est); return (
                         <td className={`n timecelle ${st.status}`} title={st.pct != null ? `${Math.round(st.pct)} % av kalkulerte timer · ${st.tekst}` : "Ingen kalkulerte timer"}>
                           {t2(b)}{est ? ` / ${t2(est)}` : ""}

@@ -1260,7 +1260,12 @@ export const LT_TEKST: Record<string, string> = {
 "Overlevert av –": "Perdavė –",
 "Mottatt av kunde": "Priėmė klientas",
 "Sted og dato": "Vieta ir data",
-"F.eks. Takk for oppdraget! Her er en oppsummering av arbeidet vi har utført.": "Pvz.: Ačiū už užsakymą! Štai mūsų atliktų darbų santrauka."
+"F.eks. Takk for oppdraget! Her er en oppsummering av arbeidet vi har utført.": "Pvz.: Ačiū už užsakymą! Štai mūsų atliktų darbų santrauka.",
+"Stjernemerkede prosjekter (dine) står øverst, så de med aktivitet sist. Trykk på stjernen for å gjøre et prosjekt til ditt.": "Žvaigždute pažymėti projektai (jūsų) yra viršuje, po to – su naujausia veikla. Paspauskite žvaigždutę, kad projektas taptų jūsų.",
+"Før tilbud hos kunden, underveis på jobben, eller overtakelse når jobben er ferdig. Mål, bilder, notater og kundens signatur samlet – og rapport som PDF.": "Prieš pasiūlymą pas klientą, darbo metu arba perduodant baigtą darbą. Matmenys, nuotraukos, pastabos ir kliento parašas vienoje vietoje – ir PDF ataskaita.",
+"Registrer tilbudene dere sender, så kommer de på lista etter en uke uten kontakt. Når kunden takker ja, merker du tilbudet vunnet og kan lage prosjektet med ett trykk.": "Registruokite siunčiamus pasiūlymus – jie atsiras sąraše po savaitės be kontakto. Klientui sutikus, pažymėkite pasiūlymą laimėtu ir vienu paspaudimu sukurkite projektą.",
+"1 åpent avvik": "1 atviras nukrypimas",
+"1 bilde": "1 nuotrauka",
 };
 export const LT_MALER: [string, string][] = [
 ["^Skriv dagbok for (.+)\\?$", "Rašyti dienyną projektui $1?"],

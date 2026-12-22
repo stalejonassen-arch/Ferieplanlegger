@@ -310,7 +310,7 @@ function DgRegler() {
               <textarea rows={2} value={x.uten.join(", ")} onChange={(e) => { const n = [...k]; n[i] = { ...x, uten: ord(e.target.value) }; setK(n); }} /></label>
             {s?.eksempler?.length ? (
               <div className="small"><span className="label">Største linjer {periodeNavn(`${s.aar}-${String(s.mnd).padStart(2, "0")}-01`)}</span>
-                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{s.eksempler.slice(0, 8).map((e) => <li key={e.tekst}>{e.tekst} – {kr(e.omsetning)} ({pst(e.omsetning ? Math.round((e.db / e.omsetning) * 1000) / 10 : null)})</li>)}</ul></div>
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{s.eksempler.slice(0, 8).map((e, n) => <li key={`${n}-${e.tekst}`}>{e.tekst} – {kr(e.omsetning)} ({pst(e.omsetning ? Math.round((e.db / e.omsetning) * 1000) / 10 : null)})</li>)}</ul></div>
             ) : <p className="small muted" style={{ margin: 0 }}>Ingen salg hentet ennå.</p>}
           </fieldset>
         );
