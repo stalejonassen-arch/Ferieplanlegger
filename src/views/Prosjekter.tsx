@@ -19,6 +19,11 @@ import { liteFakturert, prosjektFakturering } from "../lib/faktura";
 import { PROFIL } from "../lib/profil";
 import { avstandTekst, telLenke } from "../lib/kart";
 import { useAvstander, useFirmaPunkt } from "../lib/useAvstander";
+import { useSmal } from "../lib/useSmal";
+import { ProsjektKort } from "./ProsjektKort";
+
+/** Så mange kort vises på mobil før «Vis flere» */
+const KORT_OM_GANGEN = 20;
 
 /** etterListen: det som skal vises under prosjektlista (serviceoppdrag og tilbud) */
 export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = {}) {
@@ -36,6 +41,8 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
     return () => window.removeEventListener("hashchange", f);
   }, []);
   const [nyApen, setNyApen] = useState(false);
+  const smal = useSmal();
+  const [antallKort, setAntallKort] = useState(KORT_OM_GANGEN);
   const planlegger = usePlanlegger();
   const brukt = prosjektTimer(d);
   const fakt = leder && (d.fakturerteTimer ?? []).length ? prosjektFakturering(d) : null;
@@ -57,6 +64,29 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
   const adresseFor = (p: (typeof d.prosjekter)[number]) => { const kk = d.kunder.find((x) => x.id === p.kunde_id); return p.adresse || [kk?.adresse, [kk?.postnr, kk?.poststed].filter(Boolean).join(" ")].filter(Boolean).join(", "); };
   const base = useFirmaPunkt(d.bedrift);
   const avstand = useAvstander(base, d.prosjekter.filter((p) => p.aktiv).map((p) => ({ id: p.id, adresse: adresseFor(p), kommunenr: p.kommunenr, gnr: p.gnr, bnr: p.bnr })));
+
+  type P = (typeof d.prosjekter)[number];
+  const telefonFor = (p: P) => p.kontakt_telefon || (p.kontakt_navn ? "" : d.kunder.find((x) => x.id === p.kunde_id)?.telefon ?? "");
+  const aapneAvvik = (p: P) => d.avvik.filter((a) => a.prosjekt_id === p.id && a.status !== "lukket").length;
+  const avsluttKnapp = (p: P) => <button className="btn sm" onClick={() => kjor(() => api.lagreProsjekt({ id: p.id, navn: p.navn, aktiv: !p.aktiv }), p.aktiv ? "Avsluttet" : "Åpnet igjen")}>{p.aktiv ? "Avslutt" : "Åpne"}</button>;
+  // Kontakt, folk, adresse, fakturering, aktivitet og avvik – i tabellen på PC og under «Mer» på mobil
+  const detaljer = (p: P) => (
+    <>
+        {(() => { const kk = d.kunder.find((x) => x.id === p.kunde_id);
+          const navn = p.kontakt_navn ?? "", tlf = p.kontakt_telefon || (p.kontakt_navn ? "" : kk?.telefon ?? "");
+          return navn || tlf ? <div className="small">Kontakt: {navn && <b>{navn}</b>}{navn && tlf ? " · " : ""}{tlf && <a href={telLenke(tlf)}>{tlf}</a>}</div> : null; })()}
+        {(p.selger_id || p.snekker_id) && <div className="small muted">{[p.selger_id && `Selger: ${d.ansatte.find((a) => a.id === p.selger_id)?.navn ?? ""}`, p.snekker_id && `Snekker: ${d.ansatte.find((a) => a.id === p.snekker_id)?.navn ?? ""}`].filter(Boolean).join(" · ")}</div>}
+        {(() => { const a = adresseFor(p); const av = avstand.get(p.id);
+          return a ? <div className="small"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`} target="_blank" rel="noreferrer">{a}</a>{av && <span className="muted" title={av.luftlinje ? "Fant ikke kjørerute – rett linje" : `Kjøreavstand fra ${PROFIL.firma}`}> · {avstandTekst(av)}</span>}</div> : null; })()}
+        {(() => { const f = fakt?.get(p.id); return f && liteFakturert(f) ? (
+          <div className="small" style={{ color: "var(--warn)" }} title="Registrerte fakturerbare timer mot «Arbeid» fakturert og på ordre i Visma (og beregnet fastpris)">
+            Lite fakturert: {t2(Math.round(f.fakturert + f.fastpris))} av {t2(Math.round(f.registrert))} t{f.aapent ? `, ${t2(Math.round(f.aapent))} t på åpen ordre` : ""}
+            {" "}<button className="btn sm" style={{ marginLeft: 6 }} onClick={() => kjor(() => api.settFakturertFull(p.id, true), `${p.navn} er merket ferdig fakturert`)}>Merk som fakturert</button></div>) : null; })()}
+        {sist.get(p.id) && <div className="small muted">Sist aktivitet {kortDato(sist.get(p.id)!)}{mine.has(p.id) ? " · du har ført timer her" : ""}</div>}
+        {(() => { const n = d.avvik.filter((a) => a.prosjekt_id === p.id && a.status !== "lukket").length; const b = d.bilder.filter((x) => x.prosjekt_id === p.id).length;
+          return (n || b) ? <div className="small muted">{b ? (b === 1 ? "1 bilde" : `${b} bilder`) : ""}{n && b ? " · " : ""}{n ? <span style={{ color: "var(--warn)" }}>{n === 1 ? "1 åpent avvik" : `${n} åpne avvik`}</span> : ""}</div> : null; })()}
+    </>
+  );
 
   const leggTil = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,13 +151,25 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
             <label className="row small"><input type="checkbox" checked={visAvsluttet} onChange={(e) => setVisAvsluttet(e.target.checked)} /> Vis avsluttede</label>
           </div>
         </div>
-        <p className="small muted">{fraVisma ? "Prosjekter og kunder hentes automatisk fra Visma Business NXT." : "Lag prosjektene her med «+ Nytt prosjekt»."}{" Stjernemerkede prosjekter (dine) står øverst, så de med aktivitet sist. Trykk på stjernen for å gjøre et prosjekt til ditt."}</p>
+        <p className="small muted ikke-mobil">{fraVisma ? "Prosjekter og kunder hentes automatisk fra Visma Business NXT." : "Lag prosjektene her med «+ Nytt prosjekt»."}{" Stjernemerkede prosjekter (dine) står øverst, så de med aktivitet sist. Trykk på stjernen for å gjøre et prosjekt til ditt."}</p>
         {leder && fraVisma && visma && (
           <p className="small" style={{ color: visma.ok ? "var(--muted)" : "var(--warn)" }}>
             Sist hentet fra Visma {new Date(visma.tid).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" })}: {visma.ok ? "OK" : visma.melding.includes("VISMA_CLIENT_SECRET") ? "venter på nøkkel fra Visma Developer Portal" : visma.melding.slice(0, 160)}
           </p>
         )}
-        {liste.length ? (
+        {liste.length && smal ? (
+          <>
+            <ul className="pkort-liste">
+              {liste.slice(0, antallKort).map((p) => {
+                const f = fakt?.get(p.id), av = avstand.get(p.id);
+                return <ProsjektKort key={p.id} apne={setValgt} k={{ id: p.id, nr: p.visma_nr, navn: p.navn, aktiv: p.aktiv, kunde: kunde(p.kunde_id), adresse: adresseFor(p),
+                  avstand: av ? avstandTekst(av) : "", telefon: telefonFor(p), brukt: brukt.get(p.id) ?? 0, kalkyle: kalkyle(p) ?? null, avvik: aapneAvvik(p), liteFakturert: !!f && liteFakturert(f),
+                  mer: <>{!p.visma_nr && leder && fraVisma && <div><span className="chip venter">Ikke i Visma</span></div>}{detaljer(p)}{leder && <div>{avsluttKnapp(p)}</div>}</> }} />;
+              })}
+            </ul>
+            {liste.length > antallKort && <button type="button" className="btn" onClick={() => setAntallKort((n) => n + KORT_OM_GANGEN)}>{`Vis flere (${liste.length - antallKort})`}</button>}
+          </>
+        ) : liste.length ? (
           <div className="scroll" style={{ border: 0 }}>
             <table className="tbl prosjekttabell">
               <thead><tr><th>Nr</th><th>Prosjekt</th><th>Timer</th>{leder && <th />}</tr></thead>
@@ -139,25 +181,13 @@ export function Prosjekter({ etterListen }: { etterListen?: React.ReactNode } = 
                       <td className="n">{p.visma_nr ?? (leder && fraVisma ? <span className="chip venter" title="Laget i appen. Koble til Visma-prosjektet når det er opprettet.">Ikke i Visma</span> : "–")}</td>
                       <td style={{ whiteSpace: "normal" }}><span className="row" style={{ gap: 4, flexWrap: "nowrap", alignItems: "center" }}><Stjerne prosjektId={p.id} navn={p.navn} /><button className="linkbtn" onClick={() => setValgt(p.id)}>{p.navn}</button></span>
                         {kunde(p.kunde_id) && <div className="small muted">{kunde(p.kunde_id)}</div>}
-                        {(() => { const kk = d.kunder.find((x) => x.id === p.kunde_id);
-                          const navn = p.kontakt_navn ?? "", tlf = p.kontakt_telefon || (p.kontakt_navn ? "" : kk?.telefon ?? "");
-                          return navn || tlf ? <div className="small">Kontakt: {navn && <b>{navn}</b>}{navn && tlf ? " · " : ""}{tlf && <a href={telLenke(tlf)}>{tlf}</a>}</div> : null; })()}
-                        {(p.selger_id || p.snekker_id) && <div className="small muted">{[p.selger_id && `Selger: ${d.ansatte.find((a) => a.id === p.selger_id)?.navn ?? ""}`, p.snekker_id && `Snekker: ${d.ansatte.find((a) => a.id === p.snekker_id)?.navn ?? ""}`].filter(Boolean).join(" · ")}</div>}
-                        {(() => { const a = adresseFor(p); const av = avstand.get(p.id);
-                          return a ? <div className="small"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`} target="_blank" rel="noreferrer">{a}</a>{av && <span className="muted" title={av.luftlinje ? "Fant ikke kjørerute – rett linje" : `Kjøreavstand fra ${PROFIL.firma}`}> · {avstandTekst(av)}</span>}</div> : null; })()}
-                        {(() => { const f = fakt?.get(p.id); return f && liteFakturert(f) ? (
-                          <div className="small" style={{ color: "var(--warn)" }} title="Registrerte fakturerbare timer mot «Arbeid» fakturert og på ordre i Visma (og beregnet fastpris)">
-                            Lite fakturert: {t2(Math.round(f.fakturert + f.fastpris))} av {t2(Math.round(f.registrert))} t{f.aapent ? `, ${t2(Math.round(f.aapent))} t på åpen ordre` : ""}
-                            {" "}<button className="btn sm" style={{ marginLeft: 6 }} onClick={() => kjor(() => api.settFakturertFull(p.id, true), `${p.navn} er merket ferdig fakturert`)}>Merk som fakturert</button></div>) : null; })()}
-                        {sist.get(p.id) && <div className="small muted">Sist aktivitet {kortDato(sist.get(p.id)!)}{mine.has(p.id) ? " · du har ført timer her" : ""}</div>}
-                        {(() => { const n = d.avvik.filter((a) => a.prosjekt_id === p.id && a.status !== "lukket").length; const b = d.bilder.filter((x) => x.prosjekt_id === p.id).length;
-                          return (n || b) ? <div className="small muted">{b ? (b === 1 ? "1 bilde" : `${b} bilder`) : ""}{n && b ? " · " : ""}{n ? <span style={{ color: "var(--warn)" }}>{n === 1 ? "1 åpent avvik" : `${n} åpne avvik`}</span> : ""}</div> : null; })()}</td>
+                        {detaljer(p)}</td>
                       {(() => { const st = timeStatus(b, est); return (
                         <td className={`n timecelle ${st.status}`} title={st.pct != null ? `${Math.round(st.pct)} % av kalkulerte timer · ${st.tekst}` : "Ingen kalkulerte timer"}>
                           {t2(b)}{est ? ` / ${t2(est)}` : ""}
                           {est ? <div className="tbar liten"><i style={{ width: `${Math.min(100, st.pct ?? 0)}%` }} /></div> : null}
                           {st.status === "snart" || st.status === "over" ? <div className="small">{st.tekst}</div> : null}</td>); })()}
-                      {leder && <td><button className="btn sm" onClick={() => kjor(() => api.lagreProsjekt({ id: p.id, navn: p.navn, aktiv: !p.aktiv }), p.aktiv ? "Avsluttet" : "Åpnet igjen")}>{p.aktiv ? "Avslutt" : "Åpne"}</button></td>}
+                      {leder && <td>{avsluttKnapp(p)}</td>}
                     </tr>
                   );
                 })}
