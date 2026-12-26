@@ -79,3 +79,24 @@ export function vindNavn(ms: number): string {
   if (ms < 8) return "Laber bris"; if (ms < 10.8) return "Frisk bris"; if (ms < 13.9) return "Liten kuling"; if (ms < 17.2) return "Stiv kuling";
   if (ms < 20.8) return "Sterk kuling"; if (ms < 24.5) return "Liten storm"; if (ms < 28.5) return "Full storm"; if (ms < 32.7) return "Sterk storm"; return "Orkan";
 }
+
+/** Resten av dagen til kl. 22, minst 8 og høyst 16 timer fremover */
+export function resten(kommende: VaerTime[]): VaerTime[] {
+  const slutt = new Date(); slutt.setHours(22, 0, 0, 0);
+  return kommende.filter((t, i) => i < 8 || new Date(t.tid).getTime() <= slutt.getTime()).slice(0, 16);
+}
+
+/** Farevarsel for arbeid ute: sterk vind, mye nedbør eller kuldegrader */
+export function vaerVarsel(dag: VaerTime[]): string[] {
+  if (!dag.length) return [];
+  const ms = (v: number) => `${Math.round(v)} m/s`;
+  const maksVind = Math.max(...dag.map((t) => t.vind));
+  const maksKast = Math.max(...dag.map((t) => t.kast ?? 0));
+  const nedbor = dag.reduce((a, t) => a + t.nedbor, 0);
+  const temps = dag.map((t) => t.temp);
+  return [
+    maksVind >= 13.9 ? `${vindNavn(maksVind)} i dag (opptil ${ms(maksVind)}) – sikre stillas, plater og løse materialer` : maksKast >= 20 ? `Vindkast opptil ${ms(maksKast)} i dag – sikre løse materialer` : "",
+    nedbor >= 10 ? `Mye nedbør i dag (${Math.round(nedbor)} mm) – dekk til materialer` : "",
+    Math.min(...temps) <= 0 && Math.max(...temps) > -5 ? "Kuldegrader – fare for is og glatte tak" : "",
+  ].filter(Boolean);
+}

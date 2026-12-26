@@ -1263,6 +1263,10 @@ export const PL_TEKST: Record<string, string> = {
 "1 bilde": "1 zdjęcie",
 };
 export const PL_MALER: [string, string][] = [
+  ["^.+ i dag \\(opptil (\\d+) m/s\\) – sikre stillas, plater og løse materialer\\.$", "Silny wiatr dzisiaj (do $1 m/s) – zabezpiecz rusztowania, płyty i luźne materiały."],
+  ["^Vindkast opptil (\\d+) m/s i dag – sikre løse materialer\\.$", "Porywy wiatru do $1 m/s dzisiaj – zabezpiecz luźne materiały."],
+  ["^Mye nedbør i dag \\((\\d+) mm\\) – dekk til materialer\\.$", "Duże opady dzisiaj ($1 mm) – przykryj materiały."],
+  ["^Kuldegrader – fare for is og glatte tak\\.$", "Mróz – ryzyko lodu i śliskich dachów."],
   ["^Vis flere \\((\\d+)\\)$", "Pokaż więcej ($1)"],
   ["^(\\d+) åpne avvik$", "$1 otwarte zdarzenia"],
 ["^Skriv dagbok for (.+)\\?$", "Napisać dziennik dla $1?"],
