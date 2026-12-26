@@ -431,16 +431,6 @@ nav.tabs.hoved button.mer { display: none; }
   .mer-liste button[aria-current] { border-color: var(--accent); background: color-mix(in srgb, var(--sel) 22%, transparent); }
   .mer-liste .ikon { width: 22px; height: 22px; flex: none; color: var(--accent); }
   .mer-liste .badge { margin-left: auto; }
-  /* Prosjektlista som kort på mobil i stedet for en trang tabell */
-  .prosjekttabell thead { display: none; }
-  .prosjekttabell, .prosjekttabell tbody { display: block; }
-  .prosjekttabell tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nr knapp" "info info" "tim tim"; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .prosjekttabell td { border: 0 !important; padding: 0 !important; text-align: left !important; }
-  .prosjekttabell td:nth-child(1) { grid-area: nr; font-weight: 700; align-self: center; }
-  .prosjekttabell td:nth-child(2) { grid-area: info; }
-  .prosjekttabell td:nth-child(3) { grid-area: tim; }
-  .prosjekttabell td:nth-child(3) .tbar { max-width: 220px; }
-  .prosjekttabell td:nth-child(4) { grid-area: knapp; }
   .maal-legend { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 .fane-kort { display: none; }
@@ -1729,3 +1719,22 @@ button.pipe-tile { cursor: pointer; }
 .prapport-sml .uthev i b { background: var(--accent); }
 .prapport-sml .uthev span { font-weight: 700; }
 .prapport-sml em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Prosjektlista på mobil: korte kort ---------- */
+.pkort-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pkort { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 8px; background: var(--surface); }
+.pkort.avsluttet { opacity: .7; }
+.pkort-topp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.pkort-navn { display: grid; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; min-height: 44px; align-content: center; cursor: pointer; }
+.pkort-navn b { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.pkort-timer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
+.pkort-timer.snart { color: var(--pending-text); }
+.pkort-timer.over { color: var(--warn); }
+.pkort-timer .tbar.liten { margin: 0; }
+.pkort-timer .small { grid-column: 1 / -1; }
+.pkort-merker { gap: 6px; }
+.pkort-valg { display: flex; gap: 8px; }
+.pkort-valg .btn { flex: 1 1 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; text-decoration: none; white-space: nowrap; }
+.pkort-mer { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) { .ikke-mobil { display: none; } }
+.pkort-valg .btn:only-child { flex: 0 0 auto; padding-inline: 22px; }
