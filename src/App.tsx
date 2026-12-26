@@ -37,7 +37,7 @@ import { Chat } from "./views/Chat";
 import { FerieOversikt } from "./views/FerieOversikt";
 import { LagreSomApp } from "./views/LagreSomApp";
 import { KampanjeKort, KampanjerAv } from "./views/Kampanjer";
-import { Vaer } from "./views/Vaer";
+import { Vaer, VaerVarsel } from "./views/Vaer";
 import { firma, PROFIL } from "./lib/profil";
 import { VarselBanner } from "./views/Varsler";
 import { fornyPush } from "./lib/push";
@@ -434,7 +434,9 @@ export function App() {
           </nav>
         )}
 
-        {aktiv === "timer" && <><VarselBanner />{leder && <Ukesjekk />}<Timer etter={<>{b("service") && <MineServiceoppdrag />}{b("egenkontroll") && <MineKontroller />}{b("tilbud") && <MineTilbud />}{b("vaer") && <Vaer />}{b("kampanjer") && <KampanjeKort />}</>} />{b("kampanjer") && <KampanjerAv />}</>}
+        {aktiv === "timer" && <><VarselBanner /><Timer ukesjekk={leder && <Ukesjekk />} varsel={b("vaer") && <VaerVarsel />}
+          oppgaver={<>{b("service") && <MineServiceoppdrag />}{b("egenkontroll") && <MineKontroller />}{b("tilbud") && <MineTilbud />}</>}
+          info={<>{b("vaer") && <Vaer />}{b("kampanjer") && <KampanjeKort />}</>} />{b("kampanjer") && <KampanjerAv />}</>}
         {aktiv === "chat" && <Chat />}
         {aktiv === "befaring" && <Befaringer />}
         {aktiv === "prosjekter" && <Prosjekter etterListen={<>{b("service") && <ServiceOppdrag />}{b("tilbud") && <Tilbudsoppfolging />}</>} />}

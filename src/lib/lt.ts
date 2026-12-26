@@ -1275,6 +1275,10 @@ export const LT_TEKST: Record<string, string> = {
 "1 bilde": "1 nuotrauka",
 };
 export const LT_MALER: [string, string][] = [
+  ["^.+ i dag \\(opptil (\\d+) m/s\\) – sikre stillas, plater og løse materialer\\.$", "Šiandien stiprus vėjas (iki $1 m/s) – pritvirtinkite pastolius, plokštes ir palaidas medžiagas."],
+  ["^Vindkast opptil (\\d+) m/s i dag – sikre løse materialer\\.$", "Šiandien vėjo gūsiai iki $1 m/s – pritvirtinkite palaidas medžiagas."],
+  ["^Mye nedbør i dag \\((\\d+) mm\\) – dekk til materialer\\.$", "Šiandien gausūs krituliai ($1 mm) – uždenkite medžiagas."],
+  ["^Kuldegrader – fare for is og glatte tak\\.$", "Šaltis – ledo ir slidžių stogų pavojus."],
   ["^Vis flere \\((\\d+)\\)$", "Rodyti daugiau ($1)"],
   ["^(\\d+) åpne avvik$", "$1 atviri nukrypimai"],
 ["^Skriv dagbok for (.+)\\?$", "Rašyti dienyną projektui $1?"],

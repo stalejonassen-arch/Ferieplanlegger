@@ -1736,3 +1736,6 @@ button.pipe-tile { cursor: pointer; }
 .pkort-mer { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) { .ikke-mobil { display: none; } }
 .pkort-valg .btn:only-child { flex: 0 0 auto; padding-inline: 22px; }
+/* Startsiden på mobil: egen uke før «Glemt å logge inn?». Skjemaet står først når det er åpent. */
+@media (max-width: 640px) { .timer-grid:not(.med-skjema) #timer-uke { order: -1; } }
+.vaer-varsel.alene { margin-top: 0; font-size: 15px; padding: 12px 14px; }
