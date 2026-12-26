@@ -1271,6 +1271,8 @@ export const EN_TEKST: Record<string, string> = {
 "Lite fakturert": "Under-invoiced",
 "Avslutt": "Close",
 "Ikke i Visma": "Not in Visma",
+"Språk": "Language",
+"Logg ut av appen": "Sign out of the app",
 "1 åpent avvik": "1 open deviation",
 "1 bilde": "1 photo",
 };

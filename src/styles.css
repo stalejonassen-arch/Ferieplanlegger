@@ -1739,3 +1739,16 @@ button.pipe-tile { cursor: pointer; }
 /* Startsiden på mobil: egen uke før «Glemt å logge inn?». Skjemaet står først når det er åpent. */
 @media (max-width: 640px) { .timer-grid:not(.med-skjema) #timer-uke { order: -1; } }
 .vaer-varsel.alene { margin-top: 0; font-size: 15px; padding: 12px 14px; }
+
+/* ---------- Lavt toppfelt på mobil; språk, farger og utlogging ligger under «Mer» ---------- */
+.toppfelt.lav header.top, :root[data-tema] .toppfelt.lav header.top { padding: 10px 14px 18px; flex-wrap: nowrap; gap: 10px; }
+.toppfelt.lav header.top h1 { font-size: 26px; gap: 7px; }
+.toppfelt.lav header.top .hjelm { width: 28px; height: 24px; }
+.toppfelt.lav .brand small { font-size: 11px; margin-bottom: 0; }
+.toppfelt.lav .who { min-width: 0; justify-content: flex-end; text-align: right; }
+.toppfelt.lav .skyline { max-width: 45%; }
+.mer-liste { max-height: 85dvh; overflow-y: auto; }
+.mer-valg { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mer-valg label { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.mer-valg select { width: 100%; min-height: 46px; font-size: 16px; }
+.mer-liste .mer-valg .btn { grid-column: 1 / -1; justify-content: center; min-height: 46px; }
