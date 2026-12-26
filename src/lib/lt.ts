@@ -1271,6 +1271,8 @@ export const LT_TEKST: Record<string, string> = {
 "Lite fakturert": "Mažai išrašyta sąskaitų",
 "Avslutt": "Užbaigti",
 "Ikke i Visma": "Nėra Visma",
+"Språk": "Kalba",
+"Logg ut av appen": "Atsijungti nuo programėlės",
 "1 åpent avvik": "1 atviras nukrypimas",
 "1 bilde": "1 nuotrauka",
 };

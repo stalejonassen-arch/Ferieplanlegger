@@ -37,6 +37,7 @@ import { Chat } from "./views/Chat";
 import { FerieOversikt } from "./views/FerieOversikt";
 import { LagreSomApp } from "./views/LagreSomApp";
 import { KampanjeKort, KampanjerAv } from "./views/Kampanjer";
+import { useSmal } from "./lib/useSmal";
 import { Vaer, VaerVarsel } from "./views/Vaer";
 import { PROFIL } from "./lib/profil";
 import { VarselBanner } from "./views/Varsler";
@@ -134,6 +135,7 @@ export function App() {
   const koRef = useRef<KoOp[]>([]);
   const [utenNett, setUtenNett] = useState<string | null>(null);
   const [merApen, setMerApen] = useState(false);
+  const smal = useSmal();
   const serverData = useRef<Data | null>(null);
   const megId = (x: Data | null) => x?.ansatte.find((a) => a.aktiv && a.epost?.toLowerCase() === epost?.toLowerCase())?.id;
   const settKo = (k: KoOp[]) => { koRef.current = k; setKo(k); if (epost) lagreKo(epost, k); };
@@ -351,10 +353,25 @@ export function App() {
     : f === "befaring" ? (d.befaringer ?? []).filter((x) => x.status === "apen" && x.utfort_av === meg.id).length
     : f === "utstyr" ? kursVarsel : f === "rapporter" ? nyeRapporter.length + nyePersonlige.length : 0;
 
+  // Mobil: språk, farger og utlogging ligger under «Mer», så stemplingen kommer høyere opp. Uten «Mer» (få faner) står de i toppen som før.
+  const iMer = smal && mange;
+  const sprakvalg = (
+    <select aria-label="Språk" className="sprakvalg" value={meg.sprak ?? "nb"} data-ikke-oversett
+              onChange={(e) => { const s = e.target.value as Sprak; kjor(() => api.settMittSprak(s)).then(() => settSprak(s)); }}>
+              {SPRAKENE.map((k) => <option key={k} value={k}>{SPRAK[k]}</option>)}
+            </select>
+  );
+  const fargevalg = (
+    <select aria-label="Farger" className="temavalg" value={visTema}
+              onChange={(e) => { const t = e.target.value as Tema; settTema(t); kjor(() => api.settMittTema(t)); }}>
+              {PROFIL.id === "thaugland" && <option value="thaugland">Thaugland</option>}{drakt && <option value="egen">Firmafarger</option>}<option value="skog">Skog og messing</option><option value="skifer">Skifer og kobber</option><option value="byggfag">ByggLogg-blå</option><option value="bfportal">Lys blå</option><option value="standard">Skandinavisk</option><option value="fargerik">Fargerik</option><option value="mork">Mørk</option>
+            </select>
+  );
+
   return (
     <AppCtx.Provider value={{ d, meg, leder, aar, idag, kjor, kjorKo, chat: { meldinger, lest, oppdater: lastChat, markerLest } }}>
       <div className="wrap">
-        <div className="toppfelt">
+        <div className={`toppfelt${iMer ? " lav" : ""}`}>
         <svg className="skyline" viewBox="0 0 520 160" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">{SKYLINE}</svg>
         <header className="top">
           <div className={d.logo ? "brand-rad" : undefined}>
@@ -364,15 +381,8 @@ export function App() {
           </div>
           <div className="who">
             <span className="small muted" data-ikke-oversett>{meg.navn}</span>{leder && <span className="small muted">· leder</span>}
-            <select aria-label="Språk" className="sprakvalg" value={meg.sprak ?? "nb"} data-ikke-oversett
-              onChange={(e) => { const s = e.target.value as Sprak; kjor(() => api.settMittSprak(s)).then(() => settSprak(s)); }}>
-              {SPRAKENE.map((k) => <option key={k} value={k}>{SPRAK[k]}</option>)}
-            </select>
-            <select aria-label="Farger" className="temavalg" value={visTema}
-              onChange={(e) => { const t = e.target.value as Tema; settTema(t); kjor(() => api.settMittTema(t)); }}>
-              {PROFIL.id === "thaugland" && <option value="thaugland">Thaugland</option>}{drakt && <option value="egen">Firmafarger</option>}<option value="skog">Skog og messing</option><option value="skifer">Skifer og kobber</option><option value="byggfag">ByggLogg-blå</option><option value="bfportal">Lys blå</option><option value="standard">Skandinavisk</option><option value="fargerik">Fargerik</option><option value="mork">Mørk</option>
-            </select>
-            <button className="btn sm" onClick={() => api.loggUt()}>Logg ut</button>
+            {!iMer && <>{sprakvalg}{fargevalg}</>}
+            {!iMer && <button className="btn sm" onClick={() => api.loggUt()}>Logg ut</button>}
           </div>
         </header>
         <nav className="tabs hoved" role="tablist">
@@ -399,6 +409,13 @@ export function App() {
                   <span>{navn}</span>{merke(f) > 0 && <span className="badge">{merke(f)}</span>}
                 </button>
               ))}
+              {iMer && (
+                <div className="mer-valg">
+                  <label><span>Språk</span>{sprakvalg}</label>
+                  <label><span>Farger</span>{fargevalg}</label>
+                  <button className="btn" onClick={() => api.loggUt()}>Logg ut av appen</button>
+                </div>
+              )}
             </div>
           </div>
         )}
