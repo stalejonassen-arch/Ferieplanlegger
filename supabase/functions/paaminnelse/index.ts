@@ -155,7 +155,7 @@ async function ukeJobb(test: boolean): Promise<Response> {
       sb.from("prosjekter").select("id, navn, aktiv, estimert_timer, visma_kalkyle_timer").in("id", pid),
       sb.from("ansatte").select("id, navn, epost, rolle, aktiv").eq("aktiv", true).eq("bedrift_id", b.id),
       sb.from("tillegg").select("*").in("prosjekt_id", pid),
-      alle((f, t) => sb.from("timer").select("id, prosjekt_id, ansatt_id, dato, timer, beskrivelse").in("prosjekt_id", pid).order("id").range(f, t)),
+      alle((f, t) => sb.from("timer").select("id, prosjekt_id, ansatt_id, dato, timer, beskrivelse, sak_id").in("prosjekt_id", pid).order("id").range(f, t)),
       sb.from("prosjekt_ordre").select("prosjekt_id, kunde_nr, transaksjonstype, ordretype, fakturert, kostnad").in("prosjekt_id", pid),
       sb.from("dagbok").select("id, prosjekt_id, ansatt_id, dato, tekst, hindringer").in("prosjekt_id", pid).gte("dato", fra30),
       sb.from("avvik").select("id, prosjekt_id, meldt_av, tittel, beskrivelse, opprettet").in("prosjekt_id", pid).gte("opprettet", fra30),

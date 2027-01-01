@@ -11,7 +11,7 @@ export interface VarselBrevData {
   firma: { navn: string; linje: string; adresse: string; orgnr: string; tlf: string };
   logo?: { png: Uint8Array; plate: boolean } | null;
   drakt?: Drakt | null;
-  mottaker: { navn: string; epost: string };
+  mottaker: { navn: string; epost: string; /** Står når navnet mangler */ rolle?: string };
   /** «2. desember 2026» */
   dato: string;
   /** «Ny fasade og balkonger, Blomstergata 3 – sak 3: Manglende tegninger balkong» */
@@ -96,7 +96,7 @@ export async function lagVarselBrev(d: VarselBrevData, fonter?: { R: Uint8Array;
   const datoT = d.dato;
   side.drawText(datoT, { x: A4.w - M - R.widthOfTextAtSize(datoT, 11), y, size: 11, font: R, color: TEKST });
   side.drawText("Til", { x: M, y: y + 14, size: 8.5, font: B, color: DEMPET });
-  for (const l of [d.mottaker.navn || "Byggherrens representant", d.mottaker.epost].filter(Boolean)) {
+  for (const l of [d.mottaker.navn || d.mottaker.rolle || "Byggherrens representant", d.mottaker.epost].filter(Boolean)) {
     side.drawText(l, { x: M, y, size: 11, font: R, color: TEKST }); y -= 15;
   }
   y -= 22;

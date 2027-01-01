@@ -58,7 +58,7 @@ export function sluttoppgjor(
     for (const y of v) {
       if (y.retning === "ut" && y.sendt) historikk.push({ dato: y.sendt.slice(0, 10), hva: `${VTYPE[y.type] ?? y.type} sendt` });
       if (y.retning === "inn") historikk.push({ dato: (y.sendt ?? y.opprettet).slice(0, 10), hva: `${VTYPE[y.type] ?? y.type} fra byggherren` });
-      if (y.svar_tid) historikk.push({ dato: y.svar_tid.slice(0, 10), hva: "Svar fra byggherren" });
+      if (y.svar_tid) historikk.push({ dato: y.svar_tid.slice(0, 10), hva: y.retning === "ut" ? "Svar fra byggherren" : "Vårt svar" });
     }
     historikk.sort((a, b) => a.dato.localeCompare(b.dato));
     const sakTillegg = tl.filter((t) => t.sak_id === s.id);

@@ -9,7 +9,7 @@ import { api } from "../lib/api";
 import { kortDato, langDato } from "../lib/ferie";
 import { lokalDato } from "../lib/dag";
 import {
-  INN_TYPER, NIVA_CHIP, NIVA_TEKST, SAKTYPER, SAK_CHIP, SAK_STATUS, UT_TYPER, VARSELTYPER,
+  INN_TYPER, NIVA_CHIP, STANDARDER, NIVA_TEKST, SAKTYPER, SAK_CHIP, SAK_STATUS, UT_TYPER, VARSELTYPER,
   brevDato, brevFilnavn, brevOverskrift, epostHolder, frister, fraSakSkjema, historikk, markerSendt, punkt, tidFraDato, tilSakSkjema, varselUtkast,
   type NsKontrakt, type NsSak, type NsVarsel, type SakSkjema, type SakStatus, type UtkastGrunnlag, type VarselType,
 } from "../lib/ns";
@@ -19,6 +19,7 @@ import type { Data } from "../lib/ferie";
 import { usePlanlegger } from "./Plan";
 import { Bilder } from "./Bilder";
 import { SakTillegg } from "./Endringsregister";
+import { SakTimer } from "./SakTimer";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 const klokke = (iso: string) => new Date(iso).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
@@ -40,7 +41,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
   const navn = (id: string | null) => (id ? d.ansatte.find((a) => a.id === id)?.navn ?? "" : "");
   const varsler = (d.nsVarsler ?? []).filter((v) => v.sak_id === s.id);
   const pkt = punkt(k.standard, s.type);
-  const fristene = frister(k, [s], varsler, [], idag);
+  const fristene = frister({ ...k, sluttoppstilling_sendt: idag }, [s], varsler, [], idag);
   const hist = historikk(s, varsler, navn);
   const bilder = d.bilder.filter((b) => b.sak_id === s.id);
   return (
@@ -75,6 +76,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
         )}
       </section>
       {planlegger && <Oppfolging key={`${s.status}|${s.ansvarlig_id}|${s.belop}|${s.dager}`} s={s} />}
+      <SakTimer k={k} s={s} />
       {planlegger && <Varsler k={k} s={s} varsler={varsler} />}
       {planlegger && <SakTillegg k={k} sakId={s.id} />}
       <section className="panel">
@@ -259,7 +261,7 @@ function VarselRad({ k, s, v, slett }: { k: NsKontrakt; s: NsSak; v: NsVarsel; s
       const pdf = await lagVarselBrev({
         firma: { navn: PROFIL.firma, linje: PROFIL.bedrift.linje, adresse: PROFIL.bedrift.adresse, orgnr: PROFIL.bedrift.orgnr, tlf: PROFIL.bedrift.tlf },
         logo: logoPng ? { png: logoPng, plate: !d.logoMork } : null, drakt: d.drakt ?? null,
-        mottaker: { navn: k.bh_navn, epost: v.sendt_til && v.sendt_til.includes("@") ? v.sendt_til : k.bh_epost },
+        mottaker: { rolle: STANDARDER[k.standard].rolle === "under" ? "Hovedentreprenørens representant" : undefined, navn: k.bh_navn, epost: v.sendt_til && v.sendt_til.includes("@") ? v.sendt_til : k.bh_epost },
         dato: brevDato(dato),
         vedr: `${prosjektNavn(d, k)} – sak ${s.nr}: ${s.tittel}`,
         overskrift: brevOverskrift(v.type, k.standard, s.type),

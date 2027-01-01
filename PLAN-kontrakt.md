@@ -36,6 +36,22 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [x] 15. Ukestatus per NS-prosjekt til daglig leder (frister, åpne saker, penger i spill, signaler), som push og e-post.
 - [x] 16. Sluttoppgjør: samlet oversikt over krav, varsler og svar, klar til sluttfaktura.
 
+## Runde 3 (gjennomgang 1. jan. 2027 mot Tores svar)
+
+- [x] 17. Sluttprognose: prosjektleder anslår ferdiggraden, appen regner timer ved ferdig jobb, ferdigdato og mulig dagmulkt, og sier fra før fristen eller kalkylen ryker.
+- [x] 18. Fristmotoren tettet: spesifisert krav etter varsel og endringsordre, ta stilling til svar/avslag, søksmålsfrist 8 måneder etter overtakelse (også avviste krav). Dagmulkt per hverdag, med mva og tak på 10 %. Sluttfristen flyttes med godkjente dager.
+- [x] 19. Timer på sak, signal om arbeid på sak som ikke er varslet, signal når tilleggene nærmer seg 15 %, og saksdokumentasjon som PDF.
+- [ ] 20. Flytte Kontrakt til salgsversjonen (grenen `plattform`). Modulen finnes bare i N L-versjonen. Uten dette kan ikke Strand Fasade prøve den. `frist_varsle()` i 0087 har i tillegg fast adresse til N L-databasen.
+- [ ] 21. Lese kontrakten med KI: fyll ut kontraktskortet, og vis avvikene fra standarden med sidehenvisning. Mennesket godkjenner.
+- [ ] 22. Byggemøter og referater: møtet, frist for innsigelser, og punkter som blir saker.
+- [ ] 23. Lenke til byggherren for å lese, kvittere og svare på varsler (kolonnen `token` finnes, men er ikke i bruk), og e-postsending fra appen.
+- [ ] 24. Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
+- [ ] 25. Porteføljevisning i kroner på tvers av prosjekter og selskaper.
+- [ ] 26. Varsler fra våre underentreprenører, og frister for å svare dem.
+- [ ] 27. «Byggherren» → «hovedentreprenøren» i resten av skjermtekstene for NS 8415–8417 (gjort i frister, kontraktskort og brev).
+
+Til advokaten, i tillegg til malene: 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse.
+
 ## Spørsmål til Ståle
 
 Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler for krav og forbehold, PDF med logo og brevhode, «Meld hendelse» over modulknappene, og «Venter på godkjenning» på tillegg. Gjenstår:
@@ -61,3 +77,4 @@ Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler f
 - 2026-12-20: Steg 15 ferdig. Ukestatus (`src/lib/ukestatus.ts`): hver mandag kl. 07 får daglig leder én e-post og ett push med alle aktive NS-prosjekter – passerte frister og frister de neste 7 dagene, åpne saker, penger i spill, fakturert mot kontraktsverdi, signaler og «Kan gi krav?»-forslag, mest presserende prosjekt først. Ny jobb `?jobb=ukestatus` i `paaminnelse` (logges i push_logg per leder per uke; `&test=1` viser e-posten uten å sende), startes av `frist_varsle()` på mandager (0087). I appen: panelet «Ukestatus uke N» under Fristoversikten for leder, med «Se e-posten». `deno check` av funksjonen er grønn. Tester i `test/ukestatus.test.ts`. Skjermbilder `pc-11-ukestatus.jpg` og `epost-ukestatus.jpg`.
 - 2026-12-20: Steg 16 ferdig. Sluttoppgjør (`src/lib/sluttoppgjor.ts`, `src/views/Sluttoppgjor.tsx`, `src/lib/sluttoppstillingPdf.ts`): kontraktssum, godkjente tillegg, krav som står åpne (tillegg som venter teller når saken mangler beløp), bestridte og avviste krav, fristforlengelse, fakturert og til gode, varsler og svar per sak, frist 2 måneder etter overtakelse, og advarsler (ikke tallfestet, ikke varslet skriftlig, tillegg ikke godkjent, kontraktssum eller overtakelse mangler). «Last ned sluttoppstilling» lager PDF i rapportdrakten med forside, oppstilling, varsler og forbehold; «UTKAST» til forbehold er sendt. Forbeholdsteksten bør leses av advokat. Tester i `test/sluttoppgjor.test.ts`. Skjermbilde `pc-12-sluttoppgjor.jpg`, eksempel `eksempel-sluttoppstilling.pdf`.
 - 2026-12-22: Gjennomgang av design og kode. Flettet main (språkene lastes ved behov). Kontrakt-fanen er delt i «Følg opp», «Økonomi» og «Kontrakten»; snekkeren får «Meld hendelse» øverst. Rettet: fristen for sluttoppstilling forsvant når et forbehold var sendt på en hvilken som helst sak (nå egen dato `kontrakter.sluttoppstilling_sendt` i 0087 og knappen «Marker som sendt»); godkjente tillegg på lukkede og avviste saker falt ut av sluttsummen; ukestatus-push manglet nøkler og ville aldri kommet fram, og en feilet e-post ble logget som sendt; test-kall krever driftsnøkkel (`x-bygglogg-noekkel`), ellers var kontraktstallene åpne; «Kan gi krav?» hopper over «ingen venting» o.l., leser også polsk, og virker på eldre iPhoner; intern merknad og gjentatt tekst gikk ut i varselbrevet.
+- 2027-01-01: Steg 17–19 ferdig. `src/lib/prognose.ts`, `src/views/Prognose.tsx`, ny tabell `kontrakt_fremdrift` (bare leder og prosjektleder), `src/lib/sakdok.ts`, `sakdokPdf.ts`, `src/views/SakTimer.tsx`, saksvalg i timeskjemaet og `timer_sak_vakt` i 0087 (ikke kjørt). Rettet: etter et avslag ble det stille på saken, endringsordrer ga ingen frist for kravet, dagmulkten ble regnet per kalenderdag uten mva og uten tak, og «Vårt svar» sto som «Svar fra byggherren» i sluttoppstillingen. Reglene er kontrollert mot CMS Kluge (sluttoppgjør, forsinkelse og dagmulkt). Tester i `test/prognose.test.ts`, `sakdok.test.ts`, `ns.test.ts`, `kontraktOkonomi.test.ts` og `database.test.ts`. Skjermbilder `pc-14-prognose.jpg` og `pc-15-sak-dokumentasjon.jpg`, eksempel `eksempel-saksdokumentasjon.pdf`.

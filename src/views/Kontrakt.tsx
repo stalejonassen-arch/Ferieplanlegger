@@ -108,7 +108,7 @@ function Kontraktskort({ k, endre }: { k: NsKontrakt; endre: () => void }) {
         {k.overtakelse && <div><span className="label">Overtakelse</span><span className="v">{kortDato(k.overtakelse)}</span></div>}
       </div>
       <div className="small" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span>Byggherrens representant: {k.bh_navn ? <b>{k.bh_navn}</b> : <span className="muted">ikke registrert</span>}
+        <span>{std.rolle === "under" ? "Hovedentreprenørens representant" : "Byggherrens representant"}: {k.bh_navn ? <b>{k.bh_navn}</b> : <span className="muted">ikke registrert</span>}
           {k.bh_epost && <> · <a href={`mailto:${k.bh_epost}`}>{k.bh_epost}</a></>}
           {k.bh_telefon && <> · <a href={`tel:${k.bh_telefon.replace(/[^\d+]/g, "")}`}>{k.bh_telefon}</a></>}</span>
         {k.sikkerhet && <span>Sikkerhet: {k.sikkerhet}</span>}
@@ -157,7 +157,7 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
           <input type="text" inputMode="numeric" value={f.varsel_dager} onChange={(e) => sett("varsel_dager", e.target.value)} /></label>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Standarden sier ofte «uten ugrunnet opphold». Vår varslingsfrist er hvor mange dager vi selv gir oss på å varsle byggherren etter at noe er oppdaget.</p>
-      <h3 style={{ margin: "8px 0 0" }}>Byggherrens representant</h3>
+      <h3 style={{ margin: "8px 0 0" }}>{STANDARDER[f.standard].rolle === "under" ? "Hovedentreprenørens representant" : "Byggherrens representant"}</h3>
       <div className="row">
         <label className="field"><span className="label">Navn og rolle</span>
           <input type="text" value={f.bh_navn} onChange={(e) => sett("bh_navn", e.target.value)} placeholder="F.eks. Eva Lie, byggeleder" /></label>

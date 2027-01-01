@@ -91,6 +91,19 @@ create index ns_varsler_sak on public.ns_varsler (sak_id);
 alter table public.tillegg add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 alter table public.timer   add column if not exists sak_id uuid references public.ns_saker(id) on delete set null;
 
+create index if not exists timer_sak on public.timer (sak_id) where sak_id is not null;
+-- Timene må ligge på samme prosjekt som saken. «zz»: kjører etter vaktene som kan flytte timene til et annet prosjekt.
+create or replace function public.timer_sak_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.sak_id is not null and not exists (select 1 from public.ns_saker where id = new.sak_id and prosjekt_id = new.prosjekt_id) then
+    raise exception 'Saken hører til et annet prosjekt.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger timer_zz_sak before insert or update on public.timer
+  for each row when (new.sak_id is not null) execute function public.timer_sak_vakt();
+
 -- Endringsregister: på NS-prosjekter godkjennes tillegget (endringsordren) av byggherrens representant,
 -- ikke av kunden på skjermen. Godkjenningen dokumenteres med hvor den står (EO-nr., e-post, møtereferat).
 alter table public.tillegg add column if not exists bh_ref text not null default '';

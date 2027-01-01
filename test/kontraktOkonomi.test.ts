@@ -72,8 +72,21 @@ describe("kontraktOkonomi", () => {
   it("regner dagmulkt når sluttfristen er passert og prosjektet ikke er overtatt", () => {
     const o = kontraktOkonomi({ ...k, sluttfrist: "2026-12-09" }, { prosjekt, kalkyle: null, timer: [], saker: [], tillegg: [] }, idag);
     expect(o.signaler[0]).toMatchObject({ niva: "hoy", hva: "Sluttfristen er passert med 10 dager" });
-    expect(ms(o.signaler[0]!.detalj)).toContain("kr 1 000 per hverdag, kr 9 000 så langt");
+    expect(ms(o.signaler[0]!.detalj)).toContain("kr 1 250 per hverdag, kr 11 250 så langt");
     const overtatt = kontraktOkonomi({ ...k, sluttfrist: "2026-12-09", overtakelse: "2026-12-08" }, { prosjekt, kalkyle: null, timer: [], saker: [], tillegg: [] }, idag);
     expect(overtatt.signaler).toHaveLength(0);
+  });
+
+  it("sier fra om timer på en sak som ikke er varslet, og når tilleggene nærmer seg 15 %", () => {
+    const x = { prosjekt, kalkyle: null, timer: [{ prosjekt_id: "p1", timer: 9, sak_id: "s1" }, { prosjekt_id: "p1", timer: 4, sak_id: "s2" }], saker: [sak("s1", 1, "ny", null, "irregulaer"), sak("s2", 2, "varslet", 1, "irregulaer")] };
+    const o = kontraktOkonomi(k, { ...x, tillegg: [till("t1", "signert", 160_000, 0)] }, idag);
+    expect(o.signaler.filter((s) => s.niva === "hoy").map((s) => s.hva)).toEqual(["9 t er ført på sak 1 uten at den er varslet", "Tilleggene er 16 % av kontraktssummen"]);
+    expect(kontraktOkonomi(k, { ...x, tillegg: [till("t1", "signert", 110_000, 0)] }, idag).signaler.some((s) => s.hva.startsWith("Tilleggene er"))).toBe(false);
+  });
+
+  it("sluttfristen flyttes med godkjent fristforlengelse", () => {
+    const x = { prosjekt, kalkyle: null, timer: [], tillegg: [], saker: [{ ...sak("s1", 1, "avklart", null), dager: 20 }] };
+    const o = kontraktOkonomi({ ...k, sluttfrist: "2026-12-09" }, x, idag);
+    expect(o.signaler.some((s) => s.hva.startsWith("Sluttfristen er passert"))).toBe(false);
   });
 });

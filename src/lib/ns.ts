@@ -16,6 +16,9 @@ export const STANDARDER: Record<Standard, { navn: string; rolle: "hoved" | "unde
   "8417": { navn: "NS 8417 Underentreprise (totalentreprise)", rolle: "under", speiler: "8407" },
 };
 
+/** Den vi varsler: byggherren, eller hovedentreprenøren når vi er underentreprenør (NS 8415–8417) */
+export const motpart = (std: Standard) => (STANDARDER[std].rolle === "under" ? "hovedentreprenøren" : "byggherren");
+
 export const SAKTYPER: Record<SakType, { navn: string; hjelp: string }> = {
   endring: { navn: "Endringsordre", hjelp: "Byggherren har bestilt en endring skriftlig." },
   irregulaer: { navn: "Pålegg uten endringsordre", hjelp: "Noen fra byggherren ber om noe som ikke står i kontrakten." },
@@ -86,16 +89,22 @@ export function niva(dato: string, idag: string, snartDager = 3): Niva {
 }
 
 /** Dagmulkt fra dagen etter fristen til og med `til`, hvis forsinkelsen er vår. Et anslag:
- *  regnes per hverdag (mandag–lørdag, helligdager trekkes ikke fra), og med tak på 10 % av kontraktssummen etter NS 8405/8415.
- *  Tellemåten og taket i de andre standardene skal kontrolleres av advokat. null = sum eller sats mangler. */
-export function dagmulkt(k: { standard?: Standard; kontraktssum: number | null; dagmulkt_promille: number | null }, frist: string, til: string): { dager: number; perDag: number; sum: number; tak: boolean } | null {
+ *  per hverdag (mandag–lørdag, helligdager trekkes ikke fra), av kontraktssummen med mva, og med tak på 10 %
+ *  (NS 8405 pkt. 34.2–34.3, NS 8406 pkt. 26.3, NS 8407 pkt. 40.3, kontrollert mot CMS Kluge). Kontrakten kan si noe annet.
+ *  null = sum eller sats mangler. */
+export function dagmulkt(k: { kontraktssum: number | null; dagmulkt_promille: number | null }, frist: string, til: string): { dager: number; perDag: number; sum: number; tak: boolean } | null {
   if (k.kontraktssum == null || k.dagmulkt_promille == null) return null;
   let dager = 0;
   for (let i = 1, n = dagerMellom(frist, til); i <= n; i++) if (new Date(`${leggTil(frist, i)}T12:00:00Z`).getUTCDay() !== 0) dager++;
-  const perDag = (k.kontraktssum * k.dagmulkt_promille) / 1000;
-  const maks = k.standard && STANDARDER[k.standard].speiler === "8405" ? k.kontraktssum * 0.1 : Infinity;
+  const medMva = k.kontraktssum * 1.25, perDag = (medMva * k.dagmulkt_promille) / 1000, maks = medMva * 0.1;
   return { dager, perDag, sum: Math.min(maks, perDag * dager), tak: perDag * dager > maks };
 }
+
+/** Så lenge gir vi oss på å tallfeste kravet etter varselet. Vår egen frist: standarden sier «uten ugrunnet opphold» når
+ *  grunnlaget for å beregne kravet foreligger (NS 8405 pkt. 24.6, NS 8407 pkt. 33.6). */
+export const KRAV_DAGER = 21;
+/** Så lenge gir vi oss på å ta stilling til et svar fra byggherren */
+export const SVAR_DAGER = 7;
 
 /** Alle åpne frister for en kontrakt, sortert med det mest presserende først.
  *  Purring: er en frist passert, går den også til daglig leder. */
@@ -105,18 +114,36 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
     const n = niva(f.dato, idag);
     ut.push({ ...f, niva: n, hvem: n === "over" ? "daglig_leder" : "prosjektleder" });
   };
+  const mp = motpart(k.standard);
   for (const s of saker) {
-    if (s.status === "lukket" || s.status === "avklart" || s.status === "avvist") continue;
+    if (s.status === "lukket" || s.status === "avklart") continue;
+    // Uenige om kravet etter overtakelse: søksmålsfristen på åtte måneder (NS 8405 og NS 8407, ikke NS 8406). Også avviste krav.
+    if (k.overtakelse && STANDARDER[k.standard].speiler !== "8406" && (s.status === "avvist" || s.status === "bestridt" || s.status === "krav")) {
+      legg({ hva: `Søksmålsfrist for krav som ikke er avklart (sak ${s.nr})`, dato: leggTilMnd(k.overtakelse, 8), sak_id: s.id, preklusiv: true });
+    }
+    if (s.status === "avvist") continue;
     const v = varsler.filter((x) => x.sak_id === s.id && x.sendt);
     const sendtVarsel = v.some((x) => x.retning === "ut" && (x.type === "varsel" || x.type === "krav"));
     if (!sendtVarsel && s.type !== "endring") {
-      legg({ hva: `Varsle byggherren: ${s.tittel} (sak ${s.nr})`, dato: leggTil(s.oppdaget, k.varsel_dager), sak_id: s.id, preklusiv: preklusiv(k.standard, s.type) });
+      legg({ hva: `Varsle ${mp}: ${s.tittel} (sak ${s.nr})`, dato: leggTil(s.oppdaget, k.varsel_dager), sak_id: s.id, preklusiv: preklusiv(k.standard, s.type) });
     }
     // Venter vi på svar fra byggherren? Følg opp etter en uke.
     const sisteUt = v.filter((x) => x.retning === "ut").map((x) => x.sendt!).sort().pop();
     const fattSvar = v.some((x) => x.retning === "inn" || x.svar_tid);
+    // Varslet (eller fått endringsordre), men kravet er ikke tallfestet og sendt
+    const sendtKrav = v.some((x) => x.retning === "ut" && x.type === "krav");
+    if (!sendtKrav && (s.status === "ny" || s.status === "varslet") && (sendtVarsel || s.type === "endring")) {
+      const fra = s.type === "endring" && !sendtVarsel ? s.oppdaget : v.filter((x) => x.retning === "ut" && x.type === "varsel").map((x) => x.sendt!).sort()[0]!;
+      legg({ hva: `Send spesifisert krav (sak ${s.nr})`, dato: leggTil(fra, KRAV_DAGER), sak_id: s.id, preklusiv: false });
+    }
+    // Svaret er kommet, men vi har ikke gjort noe med det: saken skal avklares, bestrides eller følges opp med nytt brev
+    const sisteSvar = sisteUt ? v.flatMap((x) => [x.retning === "inn" && (x.type === "svar" || x.type === "innsigelse") ? x.sendt! : null, x.retning === "ut" ? x.svar_tid : null])
+      .filter((x): x is string => !!x && x > sisteUt).sort().pop() : undefined;
+    if (sisteSvar && (s.status === "varslet" || s.status === "krav")) {
+      legg({ hva: `Ta stilling til svaret fra ${mp} (sak ${s.nr})`, dato: leggTil(sisteSvar, SVAR_DAGER), sak_id: s.id, preklusiv: false });
+    }
     if (sisteUt && !fattSvar) {
-      legg({ hva: `Følg opp svar fra byggherren (sak ${s.nr})`, dato: leggTil(sisteUt, 7), sak_id: s.id, preklusiv: false });
+      legg({ hva: `Følg opp svar fra ${mp} (sak ${s.nr})`, dato: leggTil(sisteUt, 7), sak_id: s.id, preklusiv: false });
     }
   }
   for (const f of kfrister) {

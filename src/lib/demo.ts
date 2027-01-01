@@ -73,6 +73,12 @@ function startdata(): Data {
   // Fasadejobben (NS-kontrakten): to snekkere i seks uker før forrige uke, så økonomien på Kontrakt-fanen har timer å vise
   for (let u = 1; u <= 6; u++) for (let i = 0; i < 5; i++) for (const a of ["snekker2", "snekker5"])
     timer.push({ ...t(`tf${u}${i}${a}`, a, i, "07:00", "15:30", 30, "p4"), dato: addDays(m0, i - 7 * u) });
+  // Timer ført på sak 1 (ekstra lekting, ikke varslet) og sak 2 (ventetid på tegninger)
+  const naa0 = isoOf(new Date());
+  const paaSak = (id: string, a: string, dager: number, fra: string, til: string, sak_id: string, beskrivelse: string): Time =>
+    ({ ...t(id, a, 0, fra, til, 0, "p4"), dato: addDays(naa0, dager), sak_id, beskrivelse });
+  timer.push(paaSak("tsak1", "snekker2", -2, "07:00", "11:30", "ns1", "Dobbel lekting gavlvegg"), paaSak("tsak2", "snekker5", -2, "07:00", "11:30", "ns1", "Dobbel lekting gavlvegg"));
+  for (const x of timer) if (x.prosjekt_id === "p4" && x.dato === timer.find((y) => y.id === "tf10snekker2")!.dato) Object.assign(x, { sak_id: "ns2", beskrivelse: "Ventet på tegninger til balkongfestene" });
   const avvik: Data["avvik"] = [
     { id: "av-f1", prosjekt_id: "p4", meldt_av: "snekker5", type: "avvik", tittel: "Råte i bunnsvill ved inngangspartiet", beskrivelse: "Oppdaget da gammel kledning ble revet. Ca. 2 meter svill må byttes.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date(Date.now() - 4 * 864e5).toISOString() },
     { id: "av1", prosjekt_id: "p2", meldt_av: "snekker3", type: "ruh", tittel: "Løst rekkverk i trapp", beskrivelse: "Rekkverket i trappa til 2. etasje sitter løst.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date().toISOString() },
@@ -409,6 +415,7 @@ export function demoApi(): Api {
         if (!tl || tl.prosjekt_id !== ny.prosjekt_id) throw new Error("Tilleggsarbeidet hører ikke til dette prosjektet.");
         if (tl.status === "avvist" && gammel?.tillegg_id !== ny.tillegg_id) throw new Error("Tilleggsarbeidet er avvist. Før timene på hovedjobben.");
       }
+      if (ny.sak_id && !(d.nsSaker ?? []).some((s) => s.id === ny.sak_id && s.prosjekt_id === ny.prosjekt_id)) throw new Error("Saken hører til et annet prosjekt.");
       if (gammel) Object.assign(gammel, ny); else d.timer.push(ny);
       endret();
     },

@@ -52,7 +52,7 @@ const dagerMellom = (fra: string, til: string) => Math.round((Date.parse(`${til}
 const APNE: NsSak["status"][] = ["ny", "varslet", "krav", "bestridt"];
 
 export function prognose(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist"> & { standard?: NsKontrakt["standard"] },
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist">,
   x: {
     fremdrift: Fremdrift[];
     timer: { prosjekt_id: string | null; dato?: string; timer: number | string }[];

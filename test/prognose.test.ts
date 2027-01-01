@@ -35,7 +35,7 @@ describe("prognose", () => {
     expect(p.ferdig).toBe("2027-02-10");
     expect(p.frist).toBe("2027-02-05");
     expect(p).toMatchObject({ dagerGodkjent: 4, dagerKrevd: 3, forsinket: 5 });
-    expect(p.dagmulkt).toBe(4_000); // 6.–10. februar, uten søndag 7.
+    expect(p.dagmulkt).toBe(5_000); // 6.–10. februar, uten søndag 7.
   });
 
   it("gir ingen ferdigdato når jobben står stille, og bruker ikke en treg start fra lenge siden", () => {
@@ -51,9 +51,9 @@ describe("prognose", () => {
 });
 
 describe("dagmulkt", () => {
-  it("teller hverdager, har tak på 10 % etter NS 8405, og krever sum og sats", () => {
-    expect(dagmulkt(k, "2027-01-01", "2027-01-08")).toMatchObject({ dager: 6, perDag: 1_000, sum: 6_000, tak: false });
-    expect(dagmulkt(k, "2026-01-01", "2026-12-31")).toMatchObject({ sum: 100_000, tak: true });
+  it("teller hverdager, har tak på 10 % av summen med mva, og krever sum og sats", () => {
+    expect(dagmulkt(k, "2027-01-01", "2027-01-08")).toMatchObject({ dager: 6, perDag: 1_250, sum: 7_500, tak: false });
+    expect(dagmulkt(k, "2026-01-01", "2026-12-31")).toMatchObject({ sum: 125_000, tak: true });
     expect(dagmulkt({ ...k, kontraktssum: null }, "2027-01-01", "2027-01-08")).toBeNull();
   });
 });

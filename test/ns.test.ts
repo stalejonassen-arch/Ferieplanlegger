@@ -42,14 +42,31 @@ describe("fristmotoren", () => {
   it("sendt varsel fjerner varselfristen og gir oppfølging av svar", () => {
     const v: Varsel[] = [{ sak_id: "a", retning: "ut", type: "varsel", sendt: "2027-01-03T10:00:00Z", svar_tid: null }];
     const f = frister(k, [sak("a", 1, "medvirkning", "2027-01-02T09:00:00Z", "varslet")], v, [], "2027-01-05");
-    expect(f.map((x) => x.hva)).toEqual(["Følg opp svar fra byggherren (sak 1)"]);
+    expect(f.map((x) => x.hva)).toEqual(["Følg opp svar fra byggherren (sak 1)", "Send spesifisert krav (sak 1)"]);
     expect(f[0]!.dato).toBe("2027-01-10");
     const medSvar = frister(k, [sak("a", 1, "medvirkning", "2027-01-02T09:00:00Z", "varslet")], [{ ...v[0]!, svar_tid: "2027-01-04T08:00:00Z" }], [], "2027-01-05");
-    expect(medSvar).toHaveLength(0);
+    expect(medSvar.map((x) => [x.hva, x.dato])).toEqual([["Ta stilling til svaret fra byggherren (sak 1)", "2027-01-11"], ["Send spesifisert krav (sak 1)", "2027-01-24"]]);
   });
-  it("lukkede saker og endringsordrer gir ingen varselfrist", () => {
+  it("lukkede saker gir ingen frist, og endringsordrer gir frist for kravet, ikke for varsling", () => {
     const f = frister(k, [sak("a", 1, "endring", "2027-01-02"), sak("b", 2, "mengde", "2027-01-02", "lukket")], [], [], "2027-01-03");
-    expect(f).toHaveLength(0);
+    expect(f.map((x) => [x.hva, x.dato])).toEqual([["Send spesifisert krav (sak 1)", "2027-01-23"]]);
+  });
+  it("et avslag fra byggherren stopper ikke oppfølgingen, men et nyere brev fra oss gjør det", () => {
+    const krav: Varsel = { sak_id: "a", retning: "ut", type: "krav", sendt: "2027-01-03T10:00:00Z", svar_tid: null };
+    const nei: Varsel = { sak_id: "a", retning: "inn", type: "innsigelse", sendt: "2027-01-08T10:00:00Z", svar_tid: null };
+    const s = [sak("a", 1, "medvirkning", "2027-01-02", "krav")];
+    expect(frister(k, s, [krav, nei], [], "2027-01-09").map((x) => x.hva)).toEqual(["Ta stilling til svaret fra byggherren (sak 1)"]);
+    expect(frister(k, [{ ...s[0]!, status: "bestridt" }], [krav, nei], [], "2027-01-09")).toHaveLength(0);
+  });
+  it("søksmålsfrist åtte måneder etter overtakelse for krav som ikke er avklart – også avviste, men ikke etter NS 8406", () => {
+    const o = { ...k, overtakelse: "2027-01-31", sluttoppstilling_sendt: "2027-02-10" };
+    const saker = [sak("a", 1, "endring", "2026-10-01", "avvist"), sak("b", 2, "endring", "2026-10-01", "bestridt"), sak("c", 3, "endring", "2026-10-01", "avklart")];
+    const f = frister(o, saker, [], [], "2027-02-15");
+    expect(f.map((x) => [x.sak_id, x.dato, x.preklusiv])).toEqual([["a", "2027-09-30", true], ["b", "2027-09-30", true]]);
+    expect(frister({ ...o, standard: "8406" }, saker, [], [], "2027-02-15")).toHaveLength(0);
+  });
+  it("i underentreprise går varslene til hovedentreprenøren", () => {
+    expect(frister({ ...k, standard: "8415" }, [sak("a", 1, "mengde", "2027-01-02")], [], [], "2027-01-03")[0]!.hva).toBe("Varsle hovedentreprenøren: Sak 1 (sak 1)");
   });
   it("sluttoppstilling to måneder etter overtakelse, og kontraktsfrister sorteres etter hast", () => {
     const f = frister({ ...k, overtakelse: "2027-03-15" }, [], [],

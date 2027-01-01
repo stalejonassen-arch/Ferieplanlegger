@@ -4,7 +4,7 @@
 import { dagmulkt, leggTil, type NsKontrakt, type NsSak, type RegTillegg } from "./ns.ts";
 import { FORNY_DAGER, prognose, type Fremdrift, type Prognose } from "./prognose.ts";
 
-export type OkonomiTime = { prosjekt_id: string | null; dato?: string; timer: number | string; fakturerbar?: boolean };
+export type OkonomiTime = { prosjekt_id: string | null; dato?: string; timer: number | string; sak_id?: string | null; fakturerbar?: boolean };
 export type OkonomiOrdre = { prosjekt_id: string; kunde_nr: number | null; transaksjonstype: number; ordretype: number; fakturert: number; kostnad: number };
 export type OkonomiProsjekt = { id: string; aktiv: boolean; estimert_timer: number | null; visma_kalkyle_timer?: number | null };
 
@@ -48,9 +48,13 @@ export const VENTE_DAGER = 14;
 /** Hvor mange prosentpoeng timene kan ligge foran faktureringen før det blir et signal */
 export const FORAN_PP = 15;
 
+/** Andelen endringer av kontraktssummen der appen begynner å si fra, og grensen for hva byggherren kan pålegge (NS 8407 pkt. 31.1 m.fl.) */
+export const ENDRING_VARSEL = 12;
+export const ENDRING_GRENSE = 15;
+
 /** Økonomien på kontrakten. `opprettet` på tilleggene brukes til å finne dem som har ventet lenge. */
 export function kontraktOkonomi(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse"> & { standard?: NsKontrakt["standard"] },
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse">,
   x: {
     prosjekt: OkonomiProsjekt;
     saker: NsSak[];
@@ -119,15 +123,25 @@ export function kontraktOkonomi(
     && !tl.some((t) => t.sak_id === s.id && pris(t) > 0));
   if (utenBelop.length)
     signaler.push({ niva: "middels", hva: utenBelop.length === 1 ? `Sak ${utenBelop[0]!.nr} er varslet uten beløp` : `${utenBelop.length} varslede saker mangler beløp`, detalj: "Uten beløp er kravet vanskelig å følge opp i sluttoppgjøret.", sak_id: utenBelop[0]!.id });
-  if (k.sluttfrist && !k.overtakelse && x.prosjekt.aktiv && k.sluttfrist < idag) {
-    const dager = Math.round((Date.parse(idag) - Date.parse(k.sluttfrist)) / 864e5);
-    const dm = dagmulkt(k, k.sluttfrist, idag);
+  // Arbeid på en sak som ikke er varslet: da jobber vi på egen risiko
+  for (const s of saker.filter((s) => s.status === "ny" && s.type !== "endring")) {
+    const t = x.timer.filter((y) => y.sak_id === s.id).reduce((n, y) => n + Number(y.timer), 0);
+    if (t > 0) signaler.push({ niva: "hoy", hva: `${t1(t)} t er ført på sak ${s.nr} uten at den er varslet`, detalj: "Varsle før arbeidet fortsetter, ellers kan kravet gå tapt.", sak_id: s.id });
+  }
+  const endringer = k.kontraktssum ? ((godkjenteTillegg + venterTillegg) / k.kontraktssum) * 100 : 0;
+  if (endringer >= ENDRING_VARSEL)
+    signaler.push({ niva: endringer >= ENDRING_GRENSE ? "hoy" : "middels", hva: `Tilleggene er ${Math.round(endringer)} % av kontraktssummen`, detalj: `Standarden har en grense på ${ENDRING_GRENSE} % netto for hva som kan pålegges som endringer. Sjekk kontrakten før dere tar på dere mer.` });
+  // Sluttfristen flyttes med godkjent fristforlengelse
+  const frist = k.sluttfrist ? leggTil(k.sluttfrist, saker.filter((s) => s.status === "avklart").reduce((n, s) => n + (s.dager ?? 0), 0)) : null;
+  if (frist && !k.overtakelse && x.prosjekt.aktiv && frist < idag) {
+    const dager = Math.round((Date.parse(idag) - Date.parse(frist)) / 864e5);
+    const dm = dagmulkt(k, frist, idag);
     signaler.push({ niva: "hoy", hva: `Sluttfristen er passert med ${dager} ${dager === 1 ? "dag" : "dager"}`,
       detalj: dm ? `Dagmulkt etter kontrakten: ${kr(dm.perDag)} per hverdag, ${kr(dm.sum)} så langt, hvis forsinkelsen er vår.` : "Sjekk om det er krevd fristforlengelse for forsinkelsen." });
   }
   // Prognosen: sier fra før det skjer. Er fristen eller kalkylen alt passert, holder signalene over.
   if (pr && pagar) {
-    if (pr.forsinket && !(k.sluttfrist! < idag))
+    if (pr.forsinket && !(frist! < idag))
       signaler.push({ niva: "hoy", hva: `Prognose: ferdig ${pr.forsinket} ${pr.forsinket === 1 ? "dag" : "dager"} etter fristen`,
         detalj: [pr.dagmulkt != null ? `Kan gi ${kr(pr.dagmulkt)} i dagmulkt hvis forsinkelsen er vår.` : "",
           pr.dagerKrevd ? `${pr.dagerKrevd} ${pr.dagerKrevd === 1 ? "dag" : "dager"} fristforlengelse er meldt, men ikke godkjent.` : "Ingen åpne saker krever fristforlengelse. Skyldes forsinkelsen byggherren, må det varsles."].filter(Boolean).join(" ") });

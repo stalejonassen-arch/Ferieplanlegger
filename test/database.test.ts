@@ -1470,4 +1470,16 @@ describe("kontrakt", () => {
     expect(await as("fremmed@example.no", "select id from public.kontrakt_fremdrift")).toHaveLength(0);
     await expect(as("fremmed@example.no", sql, [k.id, 10])).rejects.toThrow();
   });
+  it("timer kan føres på en NS-sak, men bare på samme prosjekt", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Sak-timer') returning id");
+    const [annet] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Annet') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    const [s] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'irregulaer', 'Ekstra lekting') returning id", [k.id, p.id]);
+    const sql = "insert into public.timer (ansatt_id, prosjekt_id, dato, fra, til, lunsj_min, sak_id) values (public.mitt_ansatt_id(), $1, '2031-03-03', $3, $4, 0, $2) returning id, sak_id";
+    await expect(as(JIM, sql, [annet.id, s.id, "07:00", "09:00"])).rejects.toThrow(/annet prosjekt/);
+    const [t] = await as<any>(JIM, sql, [p.id, s.id, "07:00", "09:00"]);
+    expect(t.sak_id).toBe(s.id);
+    await as(STALE, "delete from public.ns_saker where id = $1", [s.id]);
+    expect((await as<any>(JIM, "select sak_id from public.timer where id = $1", [t.id]))[0].sak_id).toBeNull();
+  });
 });
