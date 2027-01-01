@@ -9,6 +9,7 @@ import { addDays, isoOf } from "./ferie";
 import { PROFIL } from "./profil";
 import { mandag, varighet, type Time } from "./timer";
 import { STANDARD_KVOTER, type Utstyr } from "./utstyr";
+import { statusEtterVarsel, type KontraktFrist, type NsKontrakt, type NsSak, type NsVarsel } from "./ns";
 
 const y0 = new Date().getFullYear();
 const y = y0 + 1;
@@ -58,10 +59,12 @@ function startdata(): Data {
   const kunder = [
     { id: "k1", visma_nr: 10021, navn: "Merete Hansen", adresse: "", postnr: "", poststed: "", telefon: "", epost: "", aktiv: true },
     { id: "k2", visma_nr: 10022, navn: "Jonas Lunde", adresse: "", postnr: "", poststed: "", telefon: "", epost: "", aktiv: true },
+    { id: "k3", visma_nr: 10031, navn: "Blomstergata Borettslag", adresse: "", postnr: "", poststed: "", telefon: "", epost: "", aktiv: true },
   ];
   const prosjekter = [
     { id: "p1", visma_nr: 10879, navn: "Skifte vindu", kunde_id: "k1", adresse: "Keiser Wilhelms gate 22, 6003 Ålesund", kontakt_navn: "Merete", kontakt_telefon: "900 00 000", selger_id: "stale", snekker_id: "mads", estimert_timer: 38, start: null, slutt: null, aktiv: true },
     { id: "p2", visma_nr: 10874, navn: "Renovere bad", kunde_id: "k2", adresse: "", estimert_timer: 120, start: null, slutt: null, aktiv: true },
+    { id: "p4", visma_nr: 10885, navn: "Ny fasade og balkonger, Blomstergata 3", kunde_id: "k3", adresse: "Blomstergata 3, 6008 Ålesund", selger_id: "butikk2", snekker_id: "snekker2", estimert_timer: 640, start: null, slutt: null, aktiv: true },
     { id: "p3", visma_nr: 10712, navn: "Nytt kjøkken og gulv", kunde_id: "k1", adresse: "Storgata 14, 6260 Skodje", estimert_timer: 90, start: null, slutt: `${y0 - 1}-11-20`, aktiv: false },
     { id: "prek", visma_nr: 900, navn: "Reklamasjon", kunde_id: null, adresse: "", estimert_timer: null, start: null, slutt: null, aktiv: true },
     { id: "psvc", visma_nr: 901, navn: "Service", kunde_id: null, adresse: "", estimert_timer: null, start: null, slutt: null, aktiv: true },
@@ -73,12 +76,26 @@ function startdata(): Data {
   const timer: Time[] = [];
   for (let i = 0; i < 5; i++) timer.push(t(`tm${i}`, "mads", i, "07:00", i === 4 ? "17:00" : "15:30", 30, i < 3 ? "p1" : "p2"));
   for (let i = 0; i < 5; i++) timer.push(t(`ts${i}`, "snekker3", i, "07:00", "15:30", i === 2 ? 0 : 30, "p2"));
+  // Fasadejobben (NS-kontrakten): to snekkere i seks uker før forrige uke, så økonomien på Kontrakt-fanen har timer å vise
+  for (let u = 1; u <= 6; u++) for (let i = 0; i < 5; i++) for (const a of ["snekker2", "snekker5"])
+    timer.push({ ...t(`tf${u}${i}${a}`, a, i, "07:00", "15:30", 30, "p4"), dato: addDays(m0, i - 7 * u) });
+  // Timer ført på sak 1 (ekstra lekting, ikke varslet) og sak 2 (ventetid på tegninger)
+  const naa0 = isoOf(new Date());
+  const paaSak = (id: string, a: string, dager: number, fra: string, til: string, sak_id: string, beskrivelse: string): Time =>
+    ({ ...t(id, a, 0, fra, til, 0, "p4"), dato: addDays(naa0, dager), sak_id, beskrivelse });
+  timer.push(paaSak("tsak1", "snekker2", -2, "07:00", "11:30", "ns1", "Dobbel lekting gavlvegg"), paaSak("tsak2", "snekker5", -2, "07:00", "11:30", "ns1", "Dobbel lekting gavlvegg"));
+  for (const x of timer) if (x.prosjekt_id === "p4" && x.dato === timer.find((y) => y.id === "tf10snekker2")!.dato) Object.assign(x, { sak_id: "ns2", beskrivelse: "Ventet på tegninger til balkongfestene" });
   const avvik: Data["avvik"] = [
+    { id: "av-f1", prosjekt_id: "p4", meldt_av: "snekker5", type: "avvik", tittel: "Råte i bunnsvill ved inngangspartiet", beskrivelse: "Oppdaget da gammel kledning ble revet. Ca. 2 meter svill må byttes.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date(Date.now() - 4 * 864e5).toISOString() },
     { id: "av1", prosjekt_id: "p2", meldt_av: "snekker3", type: "ruh", tittel: "Løst rekkverk i trapp", beskrivelse: "Rekkverket i trappa til 2. etasje sitter løst.", ansvarlig_id: null, frist: null, status: "apen", tiltak: "", lukket_av: null, lukket_tid: null, opprettet: new Date().toISOString() },
   ];
   return { avdelinger, ansatte, ferieaar: [{ ansatt_id: "jim", aar: y, overfort: 4 }], soknader, kunder, prosjekter, timer, avvik, bilder: [], dagbok: [
     { id: "db1", prosjekt_id: "p2", ansatt_id: "mads", dato: addDays(m0, 2), vaer: "Regn", tekst: "Revet gammelt flislagt gulv og vegger. Avfall kjørt til gjenvinning.", hindringer: "", opprettet: new Date().toISOString() },
-  ], tillegg: [], maal: 7000, maalOmsetning: 28000000,
+    // Fasadejobben: dagbok som «Kan gi krav?» på Kontrakt-fanen plukker opp
+    { id: "db-f1", prosjekt_id: "p4", ansatt_id: "snekker2", dato: addDays(isoOf(new Date()), -2), vaer: "Opphold", tekst: "Montert kledning på østveggen, 2. etasje.", hindringer: "Ventet over 3 timer på at stillaset på gavlen ble flyttet. Stillaset er byggherrens.", opprettet: new Date().toISOString() },
+    { id: "db-f2", prosjekt_id: "p4", ansatt_id: "snekker5", dato: addDays(isoOf(new Date()), -5), vaer: "Sol", tekst: "Byggeleder ba oss bytte vannbrettbeslagene over vinduene til en bredere type. Ikke med i beskrivelsen.", hindringer: "", opprettet: new Date().toISOString() },
+    { id: "db-f3", prosjekt_id: "p4", ansatt_id: "snekker2", dato: addDays(isoOf(new Date()), -1), vaer: "Sol", tekst: "Lektet og montert vindskier på vestgavlen.", hindringer: "", opprettet: new Date().toISOString() },
+  ], tillegg: demoKontraktTillegg(), maal: 7000, maalOmsetning: 28000000,
     // Fakturerte timer fra Visma i år, så målgrafen har noe å vise (rundt månedsmålet på 583 t, juli med fellesferie)
     fakturerteTimer: (() => {
       const y = new Date().getFullYear(), m = new Date().getMonth() + 1;
@@ -90,6 +107,12 @@ function startdata(): Data {
       }
       return ut;
     })(),
+    // Salgsordrer i Visma på fasadejobben: to a konto-fakturaer til borettslaget og materiell på eget kundenummer
+    ordrer: [
+      { prosjekt_id: "p4", kunde_nr: 10031, transaksjonstype: 1, ordretype: 1, fakturert: 490000, kostnad: 0, ordredato: addDays(m0, -49), ferdig: addDays(m0, -45) },
+      { prosjekt_id: "p4", kunde_nr: 10031, transaksjonstype: 1, ordretype: 1, fakturert: 380000, kostnad: 0, ordredato: addDays(m0, -21), ferdig: addDays(m0, -17) },
+      { prosjekt_id: "p4", kunde_nr: 10001, transaksjonstype: 1, ordretype: 1, fakturert: 0, kostnad: 412000, ordredato: addDays(m0, -60), ferdig: null },
+    ], egetKundenr: 10001,
     serviceProsjekt: "psvc", serviceoppdrag: demoService(),
     kampanjer: demoKampanjer(),
     bedrift: {
@@ -98,7 +121,55 @@ function startdata(): Data {
     },
     omsetning: (() => { const y = new Date().getFullYear(), m = new Date().getMonth() + 1; const f = [0.88, 1.38, 2.06, 1.89, 2.70, 2.24, 1.61, 2.22, 2.73, 1.93, 1.45, 1.78], n = [0.99, 1.45, 2.83, 2.30, 2.71, 2.92, 1.69, 2.25, 2.77, 1.9, 1.5, 1.8]; const ut = []; for (let i = 0; i < 12; i++) { ut.push({ aar: y - 1, mnd: i + 1, belop: Math.round(f[i] * 1e6), oppdatert: new Date().toISOString() }); if (i + 1 <= m) ut.push({ aar: y, mnd: i + 1, belop: Math.round(n[i] * 1e6 * (i + 1 === m ? new Date().getDate() / 30 : 1)), oppdatert: new Date().toISOString() }); } return ut; })(), rapporter: [], lest: [], personrapporter: [], salgKategorier: demoSalg(), dgKategorier: structuredClone(STANDARD_DG), stempling: [], fravaer: [], egenmelding: { maksDager: 3, maksGanger: 4 },
     utstyr: demoUtstyr(), utstyrGrenser: { arbeidstoy: null, verktoy: null, sammeMnd: 6, kvoter: structuredClone(STANDARD_KVOTER) },
-    ...demoPlan(addDays(m0, 7)) };
+    ...demoPlan(addDays(m0, 7)), ...demoKontrakt(), modulerAv: ["kontraktpaa"] };
+}
+
+/** ByggLogg Kontrakt i demoen: et borettslag med NS 8405-kontrakt, tre saker og varslene på dem.
+ *  Sak 1 er ikke varslet ennå (fristen nærmer seg), sak 2 venter på svar fra byggherren, sak 3 er en godkjent endringsordre. */
+function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler" | "kontraktFremdrift"> {
+  const idag = isoOf(new Date());
+  const tid = (dager: number, kl = "09:00") => new Date(`${addDays(idag, dager)}T${kl}:00`).toISOString();
+  const naa = new Date().toISOString();
+  const kontrakter: NsKontrakt[] = [{
+    id: "kt1", prosjekt_id: "p4", standard: "8405", kontraktssum: 2450000, dagmulkt_promille: 1, sluttfrist: addDays(idag, 60), overtakelse: null,
+    sikkerhet: "Bankgaranti 10 % i byggetiden, 3 % i reklamasjonstiden", bh_navn: "Eva Lie, byggeleder", bh_epost: "eva.lie@demo.no", bh_telefon: "911 11 111",
+    epost_skriftlig: true, bh_skjema: false, varsel_dager: 5, notat: "Byggemøte hver tirsdag kl. 09. Referatene teller som skriftlige når de er godkjent.",
+    opprettet_av: "stale", opprettet: tid(-40), oppdatert: tid(-40),
+  }];
+  const kontraktFrister: KontraktFrist[] = [
+    { id: "kf1", kontrakt_id: "kt1", type: "delfrist", tittel: "Fasade nord ferdig", dato: addDays(idag, 10), dagmulkt: true, ferdig: false },
+    { id: "kf2", kontrakt_id: "kt1", type: "delfrist", tittel: "Stillas mot gata tatt ned", dato: addDays(idag, -12), dagmulkt: false, ferdig: true },
+    { id: "kf3", kontrakt_id: "kt1", type: "sluttfrist", tittel: "Sluttfrist (overtakelse)", dato: addDays(idag, 60), dagmulkt: true, ferdig: false },
+  ];
+  const sak = (id: string, nr: number, type: NsSak["type"], tittel: string, beskrivelse: string, oppdaget: number, status: NsSak["status"], x: Partial<NsSak> = {}): NsSak =>
+    ({ id, nr, kontrakt_id: "kt1", prosjekt_id: "p4", type, tittel, beskrivelse, oppdaget: tid(oppdaget, "13:30"), meldt_av: "snekker2", ansvarlig_id: "butikk2",
+      avvik_id: null, dagbok_id: null, status, belop: null, dager: null, opprettet: tid(oppdaget, "13:30"), ...x });
+  const nsSaker: NsSak[] = [
+    sak("ns1", 1, "irregulaer", "Byggeleder ber om ekstra lekting på gavlveggen", "Byggeleder sa på byggeplassen at gavlveggen skal ha dobbel lekting. Det står ikke i beskrivelsen.", -3, "ny"),
+    sak("ns2", 2, "medvirkning", "Tegninger for balkongfester kom for sent", "Arbeidstegningene for balkongfestene skulle komme i uke 1. De kom 9 dager senere, og to mann sto uten arbeid i to dager.", -20, "varslet", { dager: 4 }),
+    sak("ns3", 3, "endring", "Endringsordre 1: brannklassifisert kledning på nordveggen", "Byggherren endret kledningen til brannklasse B-s1,d0 på nordveggen.", -30, "avklart", { belop: 148000, dager: 5, meldt_av: "butikk2" }),
+  ];
+  const varsel = (id: string, sak_id: string, retning: NsVarsel["retning"], type: NsVarsel["type"], tekst: string, sendt: number, x: Partial<NsVarsel> = {}): NsVarsel =>
+    ({ id, sak_id, retning, type, tekst, sendt: tid(sendt, "15:00"), sendt_til: retning === "ut" ? "eva.lie@demo.no" : "", lest: null, svar: "", svar_tid: null, opprettet_av: retning === "ut" ? "butikk2" : null, opprettet: tid(sendt, "14:00"), ...x });
+  const nsVarsler: NsVarsel[] = [
+    varsel("nv1", "ns2", "ut", "varsel", "Vi varsler at arbeidstegningene for balkongfestene kom senere enn avtalt, og at dette har gitt stans i arbeidet. Vi tar forbehold om krav på fristforlengelse og vederlagsjustering (NS 8405 pkt. 21.1).", -18, { lest: tid(-18, "16:10") }),
+    varsel("nv2", "ns3", "inn", "varsel", "Endringsordre nr. 1: Kledningen på nordveggen endres til brannklasse B-s1,d0.", -30),
+    varsel("nv3", "ns3", "ut", "krav", "Krav etter endringsordre nr. 1: kr 148 000 eks. mva. og 5 dagers fristforlengelse (NS 8405 pkt. 22.1). Spesifikasjon vedlagt.", -27, { svar: "Godkjent på byggemøte.", svar_tid: tid(-22, "10:00") }),
+  ];
+  // Ferdiggraden uke for uke: fasaden går tregere enn planlagt, så prognosen passerer sluttfristen
+  const kontraktFremdrift = ([[-31, 43], [-17, 51], [-3, 58]] as const).map(([dager, prosent], i) =>
+    ({ id: `kfr${i}`, kontrakt_id: "kt1", dato: addDays(idag, dager), prosent, merknad: i === 2 ? "Østveggen og gavlen gjenstår, og alle balkongene." : "", registrert_av: "butikk2" }));
+  return { kontrakter, kontraktFrister, nsSaker, nsVarsler, kontraktFremdrift };
+}
+
+/** Tilleggsarbeidet i kontraktsdemoen: endringsordre 1 (godkjent av byggherren) og ekstra lekting på sak 1 (ikke godkjent ennå) */
+function demoKontraktTillegg(): Data["tillegg"] {
+  const t = new Date(Date.now() - 27 * 864e5).toISOString();
+  return [{ id: "tl-eo1", prosjekt_id: "p4", opprettet_av: "butikk2", tittel: "EO 1: Brannklassifisert kledning nordvegg", beskrivelse: "Bytte fra standard kledning til brannklasse B-s1,d0 på nordveggen.",
+    timer: 96, materiell: "Brannimpregnert kledning, ca. 210 m²", pris: 148000, status: "signert", signert_navn: "Eva Lie", signatur: "", signert_tid: t, opprettet: t, sak_id: "ns3",
+    bh_ref: "Endringsordre nr. 1, krav godkjent på byggemøte" },
+  { id: "tl-ns1", prosjekt_id: "p4", opprettet_av: "butikk2", tittel: "Dobbel lekting på gavlveggen", beskrivelse: "Byggeleder ba om dobbel lekting. Ikke med i beskrivelsen.",
+    timer: 22, materiell: "Lekter 36x48, ca. 160 lm", pris: 24500, status: "utkast", signert_navn: "", signatur: "", signert_tid: null, opprettet: new Date(Date.now() - 2 * 864e5).toISOString(), sak_id: "ns1" }];
 }
 
 /** Arbeidsplan og materialliste for demoen, rundt uka som går (m = mandag denne uka) */
@@ -355,6 +426,7 @@ export function demoApi(): Api {
         if (!tl || tl.prosjekt_id !== ny.prosjekt_id) throw new Error("Tilleggsarbeidet hører ikke til dette prosjektet.");
         if (tl.status === "avvist" && gammel?.tillegg_id !== ny.tillegg_id) throw new Error("Tilleggsarbeidet er avvist. Før timene på hovedjobben.");
       }
+      if (ny.sak_id && !(d.nsSaker ?? []).some((s) => s.id === ny.sak_id && s.prosjekt_id === ny.prosjekt_id)) throw new Error("Saken hører til et annet prosjekt.");
       if (gammel) Object.assign(gammel, ny); else d.timer.push(ny);
       endret();
     },
@@ -402,7 +474,7 @@ export function demoApi(): Api {
     },
     async lastOppBilde(fil, til) {
       const sti = URL.createObjectURL(fil);
-      d.bilder.unshift({ id: nyId(), befaring_id: til.befaring_id ?? null, service_id: til.service_id ?? null, prosjekt_id: til.prosjekt_id ?? null, avvik_id: til.avvik_id ?? null, dagbok_id: til.dagbok_id ?? null, tillegg_id: til.tillegg_id ?? null, sjekkliste_id: til.sjekkliste_id ?? null, sjekkliste_punkt: til.sjekkliste_punkt ?? null, reklamasjon_id: til.reklamasjon_id ?? null, ansatt_id: meg()!.id, sti, tekst: til.tekst ?? "", opprettet: til.opprettet ?? new Date().toISOString() });
+      d.bilder.unshift({ id: nyId(), befaring_id: til.befaring_id ?? null, service_id: til.service_id ?? null, prosjekt_id: til.prosjekt_id ?? null, avvik_id: til.avvik_id ?? null, dagbok_id: til.dagbok_id ?? null, tillegg_id: til.tillegg_id ?? null, sjekkliste_id: til.sjekkliste_id ?? null, sjekkliste_punkt: til.sjekkliste_punkt ?? null, reklamasjon_id: til.reklamasjon_id ?? null, sak_id: til.sak_id ?? null, ansatt_id: meg()!.id, sti, tekst: til.tekst ?? "", opprettet: til.opprettet ?? new Date().toISOString() });
       if (til.svenn_id) svennFiler.add(til.svenn_id);
       endret();
     },
@@ -416,10 +488,19 @@ export function demoApi(): Api {
     async slettDagbok(id) { d.dagbok = d.dagbok.filter((y) => y.id !== id); endret(); },
     async lagreTillegg(x) {
       const m = meg(); if (!m) throw new Error("Du har ikke tilgang til å gjøre dette.");
-      if (x.status === "signert" && (!x.signert_navn?.trim() || (x.signatur ?? "").length < 100)) throw new Error("Kunden må skrive navnet sitt og signere.");
       const g = x.id ? d.tillegg.find((y) => y.id === x.id) : undefined;
+      // Samme regler som tillegg_vakt i 0087_kontrakt.sql: på NS-prosjekter godkjenner byggherren, ikke kunden på skjermen
+      const sakId = x.sak_id !== undefined ? x.sak_id : g?.sak_id;
+      if (sakId && !(d.nsSaker ?? []).some((s) => s.id === sakId && s.prosjekt_id === x.prosjekt_id)) throw new Error("Saken hører til et annet prosjekt.");
+      if (x.status === "signert" && g?.status !== "signert") {
+        if ((d.kontrakter ?? []).some((k) => k.prosjekt_id === x.prosjekt_id)) {
+          if (!planlegger()) throw new Error("På NS-prosjekter registrerer leder eller prosjektleder godkjenningen fra byggherren.");
+          if (!(x.signert_navn ?? g?.signert_navn ?? "").trim() || !(x.bh_ref ?? g?.bh_ref ?? "").trim()) throw new Error("Skriv hvem hos byggherren som godkjente, og hvor godkjenningen står.");
+        } else if (!x.signert_navn?.trim() || (x.signatur ?? "").length < 100) throw new Error("Kunden må skrive navnet sitt og signere.");
+      }
       if (g) {
-        if (!leder() && g.status !== "utkast") throw new Error("Tilleggsarbeidet er signert og kan bare endres av leder.");
+        const bareSak = Object.keys(x).every((n) => n === "sak_id" || (x as Record<string, unknown>)[n] === (g as unknown as Record<string, unknown>)[n]);
+        if (!leder() && g.status !== "utkast" && !(planlegger() && bareSak)) throw new Error("Tilleggsarbeidet er signert og kan bare endres av leder.");
         Object.assign(g, x, x.status === "signert" && g.status !== "signert" ? { signert_tid: new Date().toISOString() } : {}); endret(); return g.id;
       }
       const ny = { id: nyId(), beskrivelse: "", timer: null, materiell: "", pris: null, status: "utkast", signert_navn: "", signatur: "", signert_tid: null, opprettet: new Date().toISOString(), ...x, opprettet_av: m.id } as Data["tillegg"][number];
@@ -432,6 +513,115 @@ export function demoApi(): Api {
       ] : [];
     },
     async slettTillegg(id) { d.tillegg = d.tillegg.filter((y) => y.id !== id); endret(); },
+    // ByggLogg Kontrakt: samme regler som vaktene og tilgangen i 0087_kontrakt.sql
+    async lagreKontrakt(x) {
+      const m = meg(); if (!m || !planlegger()) throw new Error("Bare leder og prosjektleder kan registrere kontrakten.");
+      if (!d.prosjekter.some((p) => p.id === x.prosjekt_id)) throw new Error("Prosjektet finnes ikke.");
+      if (x.varsel_dager != null && (x.varsel_dager < 1 || x.varsel_dager > 30)) throw new Error("Varslingsfristen må være mellom 1 og 30 dager.");
+      if (x.dagmulkt_promille != null && (x.dagmulkt_promille < 0 || x.dagmulkt_promille > 100)) throw new Error("Dagmulkten må være mellom 0 og 100 promille.");
+      const liste = (d.kontrakter ??= []);
+      const g = x.id ? liste.find((k) => k.id === x.id) : undefined;
+      if (liste.some((k) => k.prosjekt_id === x.prosjekt_id && k.id !== g?.id)) throw new Error("Prosjektet har allerede en kontrakt.");
+      const naa = new Date().toISOString();
+      if (g) { Object.assign(g, x, { oppdatert: naa }); endret(); return g.id; }
+      const ny: NsKontrakt = { id: nyId(), kontraktssum: null, dagmulkt_promille: null, sluttfrist: null, overtakelse: null, sikkerhet: "", bh_navn: "", bh_epost: "", bh_telefon: "",
+        epost_skriftlig: false, bh_skjema: false, varsel_dager: 5, notat: "", ...x, opprettet_av: m.id, opprettet: naa, oppdatert: naa } as NsKontrakt;
+      liste.push(ny); endret(); return ny.id;
+    },
+    async slettKontrakt(id) {
+      if (!leder()) throw new Error("Bare leder kan slette kontrakten.");
+      const saker = new Set((d.nsSaker ?? []).filter((s) => s.kontrakt_id === id).map((s) => s.id));
+      d.kontrakter = (d.kontrakter ?? []).filter((k) => k.id !== id);
+      d.kontraktFrister = (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id !== id);
+      d.kontraktFremdrift = (d.kontraktFremdrift ?? []).filter((f) => f.kontrakt_id !== id);
+      d.nsSaker = (d.nsSaker ?? []).filter((s) => !saker.has(s.id));
+      d.nsVarsler = (d.nsVarsler ?? []).filter((v) => !saker.has(v.sak_id));
+      for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id && saker.has(t.sak_id)) t.sak_id = null;
+      endret();
+    },
+    async lagreKontraktFrist(x) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan endre fristene.");
+      if (!(d.kontrakter ?? []).some((k) => k.id === x.kontrakt_id)) throw new Error("Kontrakten finnes ikke.");
+      if (!x.tittel.trim()) throw new Error("Skriv hva fristen gjelder.");
+      const liste = (d.kontraktFrister ??= []);
+      const g = x.id ? liste.find((f) => f.id === x.id) : undefined;
+      if (g) { Object.assign(g, x); endret(); return g.id; }
+      const ny: KontraktFrist = { id: nyId(), type: "annet", dagmulkt: false, ferdig: false, ...x } as KontraktFrist;
+      liste.push(ny); endret(); return ny.id;
+    },
+    async slettKontraktFrist(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan endre fristene.");
+      d.kontraktFrister = (d.kontraktFrister ?? []).filter((f) => f.id !== id); endret();
+    },
+    async lagreFremdrift(x) {
+      const m = meg(); if (!m || !planlegger()) throw new Error("Bare leder og prosjektleder kan anslå ferdiggraden.");
+      if (!(d.kontrakter ?? []).some((k) => k.id === x.kontrakt_id)) throw new Error("Kontrakten finnes ikke.");
+      if (!(x.prosent >= 0 && x.prosent <= 100)) throw new Error("Ferdiggraden må være mellom 0 og 100 %.");
+      d.kontraktFremdrift = [...(d.kontraktFremdrift ?? []).filter((f) => !(f.kontrakt_id === x.kontrakt_id && f.dato === x.dato)),
+        { id: nyId(), merknad: "", ...x, registrert_av: m.id }];
+      endret();
+    },
+    async slettFremdrift(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan endre ferdiggraden.");
+      d.kontraktFremdrift = (d.kontraktFremdrift ?? []).filter((f) => f.id !== id); endret();
+    },
+    async lagreNsSak(x) {
+      const m = meg(); if (!m) throw new Error("Du har ikke tilgang til å gjøre dette.");
+      const k = (d.kontrakter ?? []).find((y) => y.id === x.kontrakt_id);
+      if (!k) throw new Error("Kontrakten finnes ikke.");
+      if (!x.tittel.trim()) throw new Error("Skriv kort hva som har skjedd.");
+      if (x.dager != null && x.dager < 0) throw new Error("Antall dager kan ikke være negativt.");
+      const liste = (d.nsSaker ??= []);
+      const g = x.id ? liste.find((s) => s.id === x.id) : undefined;
+      if (g) {
+        if (!planlegger() && !(g.meldt_av === m.id && g.status === "ny")) throw new Error("Saken følges opp av leder eller prosjektleder. Ta kontakt med dem.");
+        // Løpenummer, hvem som meldte og når det ble oppdaget endres ikke
+        const { nr: _nr, meldt_av: _m, oppdaget: _o, prosjekt_id: _p, ...rest } = x as Partial<NsSak>;
+        Object.assign(g, rest, { kontrakt_id: g.kontrakt_id }); endret(); return g.id;
+      }
+      const naa = new Date().toISOString();
+      const nr = Math.max(0, ...liste.filter((s) => s.kontrakt_id === k.id).map((s) => s.nr)) + 1;
+      const ny: NsSak = { beskrivelse: "", ansvarlig_id: null, avvik_id: null, dagbok_id: null, status: "ny", belop: null, dager: null, oppdaget: naa, ...x,
+        id: nyId(), nr, prosjekt_id: k.prosjekt_id, meldt_av: m.id, opprettet: naa } as NsSak;
+      liste.unshift(ny); endret(); return ny.id;
+    },
+    async avvisKravForslag(f, angre) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan avvise forslag.");
+      const liste = (d.nsForslagAvvist ??= []).filter((x) => !(x.kontrakt_id === f.kontrakt_id && x.kilde === f.kilde && x.kilde_id === f.kilde_id));
+      d.nsForslagAvvist = angre ? liste : [...liste, { ...f }];
+      endret();
+    },
+    async slettNsSak(id) {
+      if (!leder()) throw new Error("Bare leder kan slette en sak.");
+      d.nsSaker = (d.nsSaker ?? []).filter((s) => s.id !== id);
+      d.nsVarsler = (d.nsVarsler ?? []).filter((v) => v.sak_id !== id);
+      for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id === id) t.sak_id = null;
+      endret();
+    },
+    async lagreNsVarsel(x) {
+      const m = meg(); if (!m || !planlegger()) throw new Error("Bare leder og prosjektleder kan sende og registrere varsler.");
+      const sak = (d.nsSaker ?? []).find((s) => s.id === x.sak_id);
+      if (!sak) throw new Error("Saken finnes ikke.");
+      const liste = (d.nsVarsler ??= []);
+      const g = x.id ? liste.find((v) => v.id === x.id) : undefined;
+      if (g && g.sendt && (["tekst", "sendt", "type", "retning", "sendt_til"] as const).some((f) => x[f] !== undefined && x[f] !== g[f]))
+        throw new Error("Et sendt varsel kan ikke endres.");
+      const varSendt = !!g?.sendt;
+      let v: NsVarsel;
+      if (g) { Object.assign(g, x, { sak_id: g.sak_id }); v = g; }
+      else {
+        v = { tekst: "", sendt: null, sendt_til: "", lest: null, svar: "", svar_tid: null, ...x, id: nyId(), opprettet_av: m.id, opprettet: new Date().toISOString() } as NsVarsel;
+        liste.push(v);
+      }
+      if (v.retning === "ut" && v.sendt && !varSendt) sak.status = statusEtterVarsel(sak.status, v.type);
+      endret(); return v.id;
+    },
+    async slettNsVarsel(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan slette varsler.");
+      const v = (d.nsVarsler ?? []).find((y) => y.id === id);
+      if (v?.sendt) throw new Error("Et sendt varsel kan ikke slettes.");
+      d.nsVarsler = (d.nsVarsler ?? []).filter((y) => y.id !== id); endret();
+    },
     async lagreRapport(r) {
       if (!leder()) throw new Error("Du har ikke tilgang til å gjøre dette.");
       const sti = r.fil ? URL.createObjectURL(r.fil) : undefined;
@@ -1107,6 +1297,10 @@ function thauglandDrakt(d: Data): Data {
     { id: "k1", visma_nr: 20311, navn: "Byggmester Hansen AS", adresse: "", postnr: "", poststed: "", telefon: "", epost: "", aktiv: true },
     { id: "k2", visma_nr: 20348, navn: "Snekker Olsen AS", adresse: "", postnr: "", poststed: "", telefon: "", epost: "", aktiv: true },
   ];
+  // Grossist: ingen NS-kontrakt i denne demoen
+  d.prosjekter = d.prosjekter.filter((x) => x.id !== "p4");
+  d.tillegg = d.tillegg.filter((x) => x.prosjekt_id !== "p4");
+  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], kontraktFremdrift: [], modulerAv: [] });
   const p = d.prosjekter;
   if (p[0]) Object.assign(p[0], { navn: "Rekkehus Grefsen – leveranser", adresse: "Grefsenveien 12, 0482 Oslo", estimert_timer: 40 });
   if (p[1]) Object.assign(p[1], { navn: "Enebolig Nittedal – materialpakke", adresse: "Hagan, 1480 Slattum", estimert_timer: 60 });

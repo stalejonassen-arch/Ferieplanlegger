@@ -286,6 +286,15 @@ table.cal tr.sum td.over { color: #FFFFFF; background: var(--warn); font-weight:
 .stempel .hurtig button { background: transparent; color: #FFFFFF; border-color: rgba(255,255,255,.55); }
 .stempel .hurtig button[aria-pressed=true] { background: var(--bf-yellow); color: #1A1400; border-color: var(--bf-yellow); }
 
+/* Meld hendelse (NS-kontrakt): store knapper for type, lette å treffe med hansker */
+.meld-typer { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.meld-typer button { border: 1px solid var(--line); background: var(--sunk); border-radius: 10px; padding: 10px 12px; min-height: 56px; cursor: pointer;
+  text-align: left; display: flex; flex-direction: column; gap: 2px; color: inherit; font: inherit; }
+.meld-typer button b { font-size: 15px; }
+.meld-typer button span { font-size: 12.5px; color: var(--muted); }
+.meld-typer button[aria-pressed=true] { background: var(--sel); color: var(--sel-ink); border-color: var(--sel); }
+.meld-typer button[aria-pressed=true] span { color: inherit; opacity: .85; }
+
 /* Dagstokken: dagens økter lagt på en tommestokk */
 .dagstokk { padding-bottom: 16px; position: relative; }
 .dagstokk .stokk { position: relative; height: 26px; border-radius: 3px; background: var(--stokk); }

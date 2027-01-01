@@ -124,7 +124,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0083_dagbok_bare_fakturerbart.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0084_befaring.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0085_ai.sql", "utf8"));
-  for (const f of ["0081_hms", "0082_timer_overstyring", "0083_rett_stempling", "0084_stemple_overlapp", "0085_befaring_rom"]) await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
+  for (const f of ["0081_hms", "0082_timer_overstyring", "0083_rett_stempling", "0084_stemple_overlapp", "0085_befaring_rom", "0087_kontrakt"]) await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
   await db.exec(`
     update public.ansatte set epost='${JIM}' where navn='Jim Kato';
     update public.ansatte set epost='${MADS}' where navn='Mads Kjerstad';
@@ -969,6 +969,8 @@ describe("deler av appen", () => {
     await expect(as(JIM, "select public.lagre_moduler(array['chat'])")).rejects.toThrow(/Bare leder/);
     await as(STALE, "select public.lagre_moduler(array['chat', 'vaer', 'chat', 'Ugyldig!', 'x'])");
     expect((await db.query<any>("select moduler_av from public.bedrifter where id = 1")).rows[0].moduler_av).toEqual(["chat", "vaer"]);
+    await as(STALE, "select public.lagre_moduler(array['kontraktpaa'])");
+    expect((await db.query<any>("select moduler_av from public.bedrifter where id = 1")).rows[0].moduler_av).toEqual(["kontraktpaa"]);
     await as(STALE, "select public.lagre_moduler(array[]::text[])");
     expect((await db.query<any>("select moduler_av from public.bedrifter where id = 1")).rows[0].moduler_av).toEqual([]);
   });
@@ -1500,5 +1502,116 @@ describe("befaring", () => {
     const [s] = await as<any>(JIM, "update public.befaringer set signatur = 'data:image/png;base64,x', signert_navn = 'Kari', status = 'ferdig' where id = $1 returning signert_tid", [o.id]);
     expect(s.signert_tid).toBeTruthy();
     await expect(as(JIM, "update public.befaringer set notat = 'endret' where id = $1", [o.id])).rejects.toThrow(/signert av kunden/);
+  });
+});
+
+describe("kontrakt", () => {
+  it("prosjektleder registrerer kontrakt, snekker melder sak, varsel låses når det er sendt", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Fasade borettslag') returning id");
+    await expect(as(JIM, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405')", [p.id])).rejects.toThrow();
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard, bh_navn, epost_skriftlig) values ($1, '8405', 'Styreleder', true) returning id, bedrift_id, opprettet_av", [p.id]);
+    expect(k.opprettet_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+
+    const [s1] = await as<any>(JIM, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 99, 'irregulaer', 'Styret ba om ekstra beslag') returning nr, prosjekt_id, meldt_av, status", [k.id, p.id]);
+    expect(s1.nr).toBe(1);
+    expect(s1.meldt_av).toBe(await idOf("Jim Kato"));
+    const [s2] = await as<any>(MADS, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'medvirkning', 'Venter på tegninger') returning id, nr", [k.id, p.id]);
+    expect(s2.nr).toBe(2);
+
+    // Snekkeren kan ikke sende varsel, prosjektleder kan
+    await expect(as(JIM, "insert into public.ns_varsler (sak_id, retning, type, tekst) values ($1, 'ut', 'varsel', 'x')", [s2.id])).rejects.toThrow();
+    const [v] = await as<any>(STALE, "insert into public.ns_varsler (sak_id, retning, type, tekst, sendt, sendt_til) values ($1, 'ut', 'varsel', 'Vi varsler om forsinkede tegninger.', now(), 'styret@example.no') returning id", [s2.id]);
+    const [sak] = await as<any>(STALE, "select status from public.ns_saker where id = $1", [s2.id]);
+    expect(sak.status).toBe("varslet");
+    await expect(as(STALE, "update public.ns_varsler set tekst = 'endret' where id = $1", [v.id])).rejects.toThrow(/sendt varsel/);
+    await as(STALE, "update public.ns_varsler set svar = 'Tatt til etterretning', svar_tid = now() where id = $1", [v.id]);
+    await expect(as(STALE, "delete from public.ns_varsler where id = $1 returning id", [v.id])).resolves.toHaveLength(0);
+
+    // Bilde fra «Meld hendelse» hører til saken; slettes saken, blir bildet liggende på prosjektet
+    const [b] = await as<any>(JIM, "insert into public.bilder (prosjekt_id, sak_id, sti) values ($1, $2, '1/p/meld.jpg') returning id, sak_id", [p.id, s2.id]);
+    expect(b.sak_id).toBe(s2.id);
+    await as(STALE, "delete from public.ns_saker where id = $1", [s2.id]);
+    expect((await as<any>(STALE, "select sak_id, prosjekt_id from public.bilder where id = $1", [b.id]))[0]).toEqual({ sak_id: null, prosjekt_id: p.id });
+
+    // Andre bedrifter ser ingenting
+    expect(await as("fremmed@example.no", "select * from public.ns_saker")).toHaveLength(0);
+  });
+
+  it("endringsregister: tillegg på NS-prosjekt godkjennes av byggherren med henvisning, ikke av kunden på skjermen", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Balkonger sameie') returning id");
+    const [annet] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Bad Hansen') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard, bh_navn) values ($1, '8405', 'Eva Lie') returning id", [p.id]);
+    const [s] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'endring', 'EO 1: nye rekkverk') returning id", [k.id, p.id]);
+    const sig = "data:image/png;base64," + "x".repeat(120);
+
+    // Tillegget kan bare kobles til en sak på samme prosjekt
+    await expect(as(JIM, "insert into public.tillegg (prosjekt_id, tittel, sak_id) values ($1, 'Feil prosjekt', $2)", [annet.id, s.id])).rejects.toThrow(/annet prosjekt/);
+    const [t] = await as<any>(JIM, "insert into public.tillegg (prosjekt_id, tittel, pris, sak_id) values ($1, 'Rekkverk i glass', 86000, $2) returning id, status", [p.id, s.id]);
+    expect(t.status).toBe("utkast");
+
+    // Kundesignatur på skjermen holder ikke på NS-prosjekt, og snekkeren kan ikke registrere godkjenningen
+    await expect(as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Kari', signatur = $2 where id = $1", [t.id, sig])).rejects.toThrow(/leder eller prosjektleder/);
+    await expect(as(STALE, "update public.tillegg set status = 'signert', signert_navn = 'Eva Lie', signatur = $2 where id = $1", [t.id, sig])).rejects.toThrow(/hvor godkjenningen står/);
+    const [g] = await as<any>(STALE, "update public.tillegg set status = 'signert', signert_navn = 'Eva Lie', bh_ref = 'Endringsordre nr. 1' where id = $1 returning status, signert_tid", [t.id]);
+    expect(g.status).toBe("signert");
+    expect(g.signert_tid).toBeTruthy();
+
+    // Prosjektleder kan koble et godkjent tillegg til en annen sak, men ikke endre beløpet
+    const [s2] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'endring', 'EO 2') returning id", [k.id, p.id]);
+    await as(STALE, "update public.ansatte set prosjektleder = true where epost = $1", [JIM]);
+    try {
+      await as(JIM, "update public.tillegg set sak_id = $2 where id = $1", [t.id, s2.id]);
+      expect((await as<any>(JIM, "select sak_id from public.tillegg where id = $1", [t.id]))[0].sak_id).toBe(s2.id);
+      await expect(as(JIM, "update public.tillegg set pris = 1 where id = $1", [t.id])).rejects.toThrow(/bare endres av leder/);
+    } finally {
+      await as(STALE, "update public.ansatte set prosjektleder = false where epost = $1", [JIM]);
+    }
+
+    // Uten kontrakt gjelder kundesignaturen som før
+    const [t2] = await as<any>(JIM, "insert into public.tillegg (prosjekt_id, tittel) values ($1, 'Ekstra stikkontakt') returning id", [annet.id]);
+    await expect(as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Hansen', bh_ref = 'muntlig' where id = $1", [t2.id])).rejects.toThrow(/Kunden må/);
+    await as(JIM, "update public.tillegg set status = 'signert', signert_navn = 'Hansen', signatur = $2 where id = $1", [t2.id, sig]);
+  });
+
+  it("fristvarslene startes bare av databasen, ikke av innloggede brukere", async () => {
+    await expect(as(STALE, "select public.frist_varsle()")).rejects.toThrow(/permission denied/);
+    await db.query("select public.frist_varsle()"); // kjører uten feil (sender bare kl. 07 norsk tid)
+  });
+  it("«ikke relevant» på forslag: bare prosjektleder, én gang per kilde, og avvist_av settes av databasen", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Forslag-prosjekt') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    await expect(as(JIM, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'dagbok', 'd1')", [k.id])).rejects.toThrow();
+    const [f] = await as<any>(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id, avvist_av) values ($1, 'dagbok', 'd1', null) returning avvist_av, bedrift_id", [k.id]);
+    expect(f.avvist_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+    await expect(as(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'dagbok', 'd1')", [k.id])).rejects.toThrow();
+    await expect(as(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'epost', 'x')", [k.id])).rejects.toThrow();
+    expect(await as<any>(JIM, "select kilde_id from public.ns_forslag_avvist where kontrakt_id = $1", [k.id])).toHaveLength(1);
+    await expect(as(STALE, "delete from public.ns_forslag_avvist where kontrakt_id = $1 returning kilde_id", [k.id])).resolves.toHaveLength(1);
+  });
+  it("ferdiggrad: bare leder og prosjektleder ser og registrerer, ett anslag per dag", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Fremdrift-prosjekt') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    const sql = "insert into public.kontrakt_fremdrift (kontrakt_id, dato, prosent) values ($1, '2027-01-01', $2) on conflict (kontrakt_id, dato) do update set prosent = excluded.prosent returning prosent, registrert_av";
+    await expect(as(JIM, sql, [k.id, 50])).rejects.toThrow();
+    const [f] = await as<any>(STALE, sql, [k.id, 50]);
+    expect(f.registrert_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+    expect(Number((await as<any>(STALE, sql, [k.id, 55]))[0].prosent)).toBe(55);
+    await expect(as(STALE, sql, [k.id, 101])).rejects.toThrow();
+    expect(await as<any>(STALE, "select id from public.kontrakt_fremdrift where kontrakt_id = $1", [k.id])).toHaveLength(1);
+    expect(await as<any>(JIM, "select id from public.kontrakt_fremdrift")).toHaveLength(0);
+    expect(await as("fremmed@example.no", "select id from public.kontrakt_fremdrift")).toHaveLength(0);
+    await expect(as("fremmed@example.no", sql, [k.id, 10])).rejects.toThrow();
+  });
+  it("timer kan føres på en NS-sak, men bare på samme prosjekt", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Sak-timer') returning id");
+    const [annet] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Annet') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    const [s] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'irregulaer', 'Ekstra lekting') returning id", [k.id, p.id]);
+    const sql = "insert into public.timer (ansatt_id, prosjekt_id, dato, fra, til, lunsj_min, sak_id) values (public.mitt_ansatt_id(), $1, '2031-03-03', $3, $4, 0, $2) returning id, sak_id";
+    await expect(as(JIM, sql, [annet.id, s.id, "07:00", "09:00"])).rejects.toThrow(/annet prosjekt/);
+    const [t] = await as<any>(JIM, sql, [p.id, s.id, "07:00", "09:00"]);
+    expect(t.sak_id).toBe(s.id);
+    await as(STALE, "delete from public.ns_saker where id = $1", [s.id]);
+    expect((await as<any>(JIM, "select sak_id from public.timer where id = $1", [t.id]))[0].sak_id).toBeNull();
   });
 });

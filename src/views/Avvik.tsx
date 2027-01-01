@@ -5,6 +5,8 @@ import { kortDato, sorterAnsatte } from "../lib/ferie";
 import { AVVIK_STATUS, AVVIK_TYPE, type Avvik as AvvikT, type AvvikStatus, type AvvikType } from "../lib/hms";
 import { Bilder } from "./Bilder";
 import { ProsjektVelger } from "./ProsjektVelger";
+import { MeldHendelse, useNsKontrakt } from "./MeldHendelse";
+import { meldTekstFra } from "../lib/ns";
 
 type Filter = "aapne" | "mine" | "alle";
 
@@ -92,6 +94,7 @@ function AvvikRad({ a, apen, veksle, navn, prosjekt, idag, leder, megId, kjor, a
 }) {
   const [e, setE] = useState({ ansvarlig_id: a.ansvarlig_id ?? "", frist: a.frist ?? "", status: a.status, tiltak: a.tiltak });
   const kanBehandle = leder || a.ansvarlig_id === megId;
+  const nsKontrakt = useNsKontrakt(a.prosjekt_id);
   const forsinket = a.frist && a.status !== "lukket" && a.frist < idag;
   const lagre = () => kjor(() => api.lagreAvvik({
     id: a.id, tittel: a.tittel, status: e.status, tiltak: e.tiltak.trim(),
@@ -113,6 +116,8 @@ function AvvikRad({ a, apen, veksle, navn, prosjekt, idag, leder, megId, kjor, a
           {a.beskrivelse && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{a.beskrivelse}</p>}
           {a.status === "lukket" && a.tiltak && <p className="small" style={{ margin: 0 }}><b>Tiltak:</b> {a.tiltak}</p>}
           <Bilder bilder={bilder} til={{ avvik_id: a.id, prosjekt_id: a.prosjekt_id }} />
+          {/* NS-kontrakt: kan avviket gi krav på tid eller penger (f.eks. feil i byggherrens tegninger)? */}
+          {nsKontrakt && <div className="row" style={{ alignItems: "center" }}><MeldHendelse liten prosjektId={a.prosjekt_id} fra={{ avvik_id: a.id, tekst: meldTekstFra(a) }} /></div>}
           {kanBehandle && (
             <div className="panel" style={{ background: "var(--sunk)" }}>
               {leder && (

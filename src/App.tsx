@@ -17,6 +17,7 @@ import { Vilkar } from "./views/Vilkar";
 import { Oppsett } from "./views/Oppsett";
 import { Lonn } from "./views/Lonn";
 import { Tidsplan } from "./views/Plan";
+import { Ukestatus, Fristoversikt, passerteFrister } from "./views/Fristoversikt";
 import { Leveranseoversikt } from "./views/Materiell";
 import { Bestillingsoversikt } from "./views/Bestilling";
 import { Reklamasjoner } from "./views/Reklamasjon";
@@ -323,7 +324,9 @@ export function App() {
   const b = (m: Modul) => bruker(d, m);
   // Reklamasjoner som er gitt til meg og ikke er ferdige
   const mineReklamasjoner = b("reklamasjon") ? (d.reklamasjoner ?? []).filter((r) => r.ansvarlig_id === meg.id && (r.status === "godkjent" || (r.status === "utbedret" && !r.signatur))).length : 0;
-  const visPlanFane = b("plan") || (planlegger && (b("materiell") || b("bestilling") || b("reklamasjon"))) || mineReklamasjoner > 0;
+  // NS-frister på tvers av prosjektene (Kontrakt-modulen), for leder og prosjektleder
+  const visFrister = planlegger && b("kontrakt") && (d.kontrakter ?? []).length > 0;
+  const visPlanFane = b("plan") || (planlegger && (b("materiell") || b("bestilling") || b("reklamasjon"))) || mineReklamasjoner > 0 || visFrister;
   const faner: [Fane, string][] = [["timer", "Timer"], ...(b("chat") ? [["chat", "Chat"] as [Fane, string]] : []), ["prosjekter", "Prosjekter"],
     ...(b("befaring") ? [["befaring", "Befaring"] as [Fane, string]] : []),
     ...(visPlanFane ? [["plan", planlegger ? "Butikk/prosjektleder" : "Plan"] as [Fane, string]] : []),
@@ -347,6 +350,7 @@ export function App() {
   // Butikk/prosjektleder: også nye reklamasjoner som ikke er vurdert. Den som har fått en reklamasjon: den også.
   const planVarsel = (planlegger ? (bruker(d, "bestilling") ? (d.bestillinger ?? []).filter((x) => x.status === "ny").length : 0)
       + (bruker(d, "reklamasjon") ? (d.reklamasjoner ?? []).filter((r) => r.status === "ny").length : 0)
+      + (visFrister ? passerteFrister(d, idag) : 0)
     : (bruker(d, "sja") ? (d.sja ?? []).filter((s) => s.deltakere.includes(meg.id) && !s.kvittert[meg.id]).length : 0) + mineReklamasjoner);
   const ulestChat = [...ulesteMeldinger(meldinger, lest, meg.id).values()].reduce((a, b) => a + b, 0);
   document.title = ulestChat ? `(${ulestChat}) ByggLogg` : "ByggLogg";
@@ -484,7 +488,7 @@ export function App() {
           </div>
         )}
         {aktiv === "lonn" && <Lonn />}
-        {aktiv === "plan" && <>{planlegger && b("bestilling") && <Bestillingsoversikt />}{b("reklamasjon") && (planlegger || mineReklamasjoner > 0) && <Reklamasjoner />}{b("plan") && <Tidsplan />}{planlegger && b("materiell") && <Leveranseoversikt />}</>}
+        {aktiv === "plan" && <>{visFrister && <Fristoversikt />}{visFrister && leder && <Ukestatus />}{planlegger && b("bestilling") && <Bestillingsoversikt />}{b("reklamasjon") && (planlegger || mineReklamasjoner > 0) && <Reklamasjoner />}{b("plan") && <Tidsplan />}{planlegger && b("materiell") && <Leveranseoversikt />}</>}
         {aktiv === "oppsett" && <Oppsett />}
         {aktiv === "personvern" && <Personvern bedrift={d.bedrift} sprak={meg.sprak ?? "nb"} lukk={() => velg("timer")} tilVilkar={() => { velg("vilkar"); window.scrollTo(0, 0); }} />}
         {aktiv === "vilkar" && <Vilkar sprak={meg.sprak ?? "nb"} lukk={() => velg("timer")} tilPersonvern={() => { velg("personvern"); window.scrollTo(0, 0); }} />}

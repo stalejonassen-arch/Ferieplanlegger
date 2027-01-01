@@ -29,11 +29,18 @@ import { taNesteDel } from "../lib/navigasjon";
 import { Stjerne } from "./Favoritt";
 import { Befaringer } from "./Befaring";
 import { Snakk, useKi } from "./Ki";
+import { KontraktDel, presserendeFrister } from "./Kontrakt";
+import { MeldHendelse, useNsKontrakt } from "./MeldHendelse";
+import { NS_TILLEGG_STATUS, meldTekstFra } from "../lib/ns";
+import { GodkjennBh, Godkjent, KobleSak } from "./Endringsregister";
+import { usePlanlegger } from "./Plan";
 
-type Del = "oversikt" | "befaring" | "plan" | "materiell" | "egenkontroll" | "hms" | "chat" | "historikk" | "dagbok" | "tillegg" | "bilder" | "dokumenter" | "avvik" | "reklamasjon" | "statistikk" | "okonomi" | "sluttdok";
+type Del = "oversikt" | "kontrakt" | "befaring" | "plan" | "materiell" | "egenkontroll" | "hms" | "chat" | "historikk" | "dagbok" | "tillegg" | "bilder" | "dokumenter" | "avvik" | "reklamasjon" | "statistikk" | "okonomi" | "sluttdok";
 
 export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void }) {
-  const { d, leder, meg, chat } = useApp();
+  const { d, leder, meg, chat, idag } = useApp();
+  const planlegger = usePlanlegger();
+  const harKontrakt = (d.kontrakter ?? []).some((x) => x.prosjekt_id === p.id);
   const [del, setDel] = useState<Del>(() => (taNesteDel(p.id) as Del | null) ?? "oversikt");
   useEffect(() => {
     const f = () => setTimeout(() => { const x = taNesteDel(p.id); if (x) { setDel(x as Del); setTimeout(() => document.querySelector(".seksjoner")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150); } }, 0);
@@ -53,6 +60,8 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
   useEffect(() => { setAntallDok(null); api.fdv(p.id).then((x) => setAntallDok(x.dok.length)).catch(() => {}); }, [p.id]);
   const alleDeler: [Del, string, number | null][] = [
     ["oversikt", "Oversikt", null],
+    // NS-kontrakt: alle ser den når den finnes, leder og prosjektleder kan registrere den
+    ...(harKontrakt || planlegger ? [["kontrakt", "Kontrakt", presserendeFrister(d, p.id, idag) || null] as [Del, string, number | null]] : []),
     ["befaring", "Befaring", (d.befaringer ?? []).filter((b) => b.prosjekt_id === p.id && b.status === "apen").length || null],
     ["plan", "Plan", (d.oppgaver ?? []).filter((o) => o.prosjekt_id === p.id && o.status !== "ferdig").length || null],
     ["materiell", "Materiell", (d.leveranser ?? []).filter((l) => l.prosjekt_id === p.id && l.status !== "levert").length || null],
@@ -67,7 +76,7 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
   ];
   const deler = alleDeler.filter(([x]) => {
     // Deler leder har slått av for bedriften
-    const m: Partial<Record<Del, Modul[]>> = { befaring: ["befaring"], plan: ["plan"], materiell: ["materiell", "bestilling"], egenkontroll: ["egenkontroll"], hms: ["sja"], chat: ["chat"],
+    const m: Partial<Record<Del, Modul[]>> = { kontrakt: ["kontrakt"], befaring: ["befaring"], plan: ["plan"], materiell: ["materiell", "bestilling"], egenkontroll: ["egenkontroll"], hms: ["sja"], chat: ["chat"],
       dagbok: ["dagbok"], tillegg: ["tillegg"], avvik: ["avvik"], reklamasjon: ["reklamasjon"], okonomi: ["okonomi"], sluttdok: ["sluttdok"] };
     return !m[x] || m[x]!.some((y) => bruker(d, y));
   });
@@ -91,6 +100,8 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
         <Adresse p={p} adr={adr} />
         {leder && <SlaaSammen p={p} tilbake={tilbake} />}
       </section>
+      {/* NS-prosjekt: «Meld hendelse» over modulknappene, så snekkeren slipper å rulle (Kontrakt-fanen har sin egen) */}
+      {del !== "kontrakt" && <MeldHendelse prosjektId={p.id} />}
       <nav className="seksjoner" aria-label="Deler av prosjektet">
         {deler.map(([x, t, n]) => (
           <button key={x} aria-pressed={del === x} onClick={() => setDel(x)}>
@@ -100,6 +111,7 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
         ))}
       </nav>
       {del === "oversikt" && <Oversikt p={p} />}
+      {del === "kontrakt" && <KontraktDel p={p} />}
       {del === "befaring" && <Befaringer p={p} />}
       {del === "plan" && <ProsjektPlan p={p} />}
       {del === "materiell" && <>{bruker(d, "bestilling") && <BestillDel p={p} />}{bruker(d, "materiell") && <Materialliste p={p} />}</>}
@@ -122,6 +134,7 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
 
 /** Strekikoner for delene av prosjektet */
 const DEL_IKON: Record<string, React.ReactNode> = {
+  kontrakt: <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7M9 15h4" /><circle cx="15" cy="18" r="1.6" /></>,
   befaring: <><path d="M9 4h6l1 2h3v14H5V6h3z" /><path d="M8.5 12.5l2 2 4.5-4.5" /></>,
   oversikt: <><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-5h4v5" /></>,
   plan: <><rect x="3" y="5" width="18" height="15" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /><path d="M7 14h6M7 17h9" /></>,
@@ -278,6 +291,7 @@ function DagbokDel({ p }: { p: Prosjekt }) {
   const [sender, setSender] = useState(false);
   const liste = d.dagbok.filter((x) => x.prosjekt_id === p.id);
   const navn = (id: string) => d.ansatte.find((a) => a.id === id)?.navn ?? "";
+  const nsKontrakt = useNsKontrakt(p.id);
   // KI: snakk inn dagen, få ferdig dagbok på norsk
   const ki = useKi();
   const [tale, setTale] = useState("");
@@ -350,6 +364,8 @@ function DagbokDel({ p }: { p: Prosjekt }) {
                 <div className="acts">
                   {(leder || x.ansatt_id === meg.id) && <button className="btn sm no" onClick={() => kjor(() => api.slettDagbok(x.id), "Slettet")}>Slett</button>}
                 </div>
+                {/* NS-kontrakt: en hindring eller et pålegg i dagboken kan meldes som sak */}
+                {nsKontrakt && <div className="full"><MeldHendelse liten prosjektId={p.id} fra={{ dagbok_id: x.id, tekst: meldTekstFra(x) }} /></div>}
                 {d.bilder.some((b) => b.dagbok_id === x.id) && (
                   <div className="full"><Bilder bilder={d.bilder.filter((b) => b.dagbok_id === x.id)} til={{ prosjekt_id: p.id, dagbok_id: x.id }} tittel="Bilder" /></div>
                 )}
@@ -368,9 +384,15 @@ const tilleggKlasse: Record<TilleggStatus, string> = { utkast: "venter", signert
 
 function TilleggDel({ p }: { p: Prosjekt }) {
   const { d, leder, kjor } = useApp();
-  const [ny, setNy] = useState({ tittel: "", beskrivelse: "", timer: "", materiell: "", pris: "" });
+  const [ny, setNy] = useState({ tittel: "", beskrivelse: "", timer: "", materiell: "", pris: "", sak: "" });
   const [signer, setSigner] = useState<Tillegg | null>(null);
+  const [godkjenn, setGodkjenn] = useState<string | null>(null);
   const liste = d.tillegg.filter((x) => x.prosjekt_id === p.id);
+  // NS-prosjekt: tillegget kobles til en sak og godkjennes av byggherrens representant, ikke kunden på skjermen
+  const ns = useNsKontrakt(p.id);
+  const planlegger = usePlanlegger();
+  const saker = ns ? (d.nsSaker ?? []).filter((s) => s.kontrakt_id === ns.id).sort((a, b) => b.nr - a.nr) : [];
+  const sakNavn = (id?: string | null) => { const s = id ? saker.find((x) => x.id === id) : undefined; return s ? `Sak ${s.nr}: ${s.tittel}` : ""; };
   // Timer ført på hvert tillegg (underprosjekt) og på hovedjobben
   const prosjektTimer = d.timer.filter((t) => t.prosjekt_id === p.id);
   const fort = (id: string) => prosjektTimer.filter((t) => t.tillegg_id === id).reduce((n, t) => n + t.timer, 0);
@@ -381,15 +403,17 @@ function TilleggDel({ p }: { p: Prosjekt }) {
   const lagre = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ny.tittel.trim()) return;
-    const ok = await kjor(() => api.lagreTillegg({ prosjekt_id: p.id, tittel: ny.tittel.trim(), beskrivelse: ny.beskrivelse.trim(), timer: tall(ny.timer), materiell: ny.materiell.trim(), pris: tall(ny.pris) }).then(() => {}), "Tilleggsarbeidet er registrert");
-    if (ok) setNy({ tittel: "", beskrivelse: "", timer: "", materiell: "", pris: "" });
+    const ok = await kjor(() => api.lagreTillegg({ prosjekt_id: p.id, tittel: ny.tittel.trim(), beskrivelse: ny.beskrivelse.trim(), timer: tall(ny.timer), materiell: ny.materiell.trim(), pris: tall(ny.pris), ...(ns && ny.sak ? { sak_id: ny.sak } : {}) }).then(() => {}), "Tilleggsarbeidet er registrert");
+    if (ok) setNy({ tittel: "", beskrivelse: "", timer: "", materiell: "", pris: "", sak: "" });
   };
 
   return (
     <>
       <form className="panel" onSubmit={lagre}>
         <h2 style={{ margin: 0 }}>Nytt tilleggsarbeid</h2>
-        <p className="small muted">Arbeid som ikke var med i tilbudet. Registrer det med en gang, og la kunden signere på skjermen, så blir det ikke glemt på fakturaen.</p>
+        {ns
+          ? <p className="small muted">Arbeid som ikke var med i kontrakten. Prosjektet er på NS-kontrakt: koble tillegget til saken det hører til. Leder eller prosjektleder registrerer godkjenningen fra byggherrens representant.</p>
+          : <p className="small muted">Arbeid som ikke var med i tilbudet. Registrer det med en gang, og la kunden signere på skjermen, så blir det ikke glemt på fakturaen.</p>}
         <label className="field"><span className="label">Hva skal gjøres?</span>
           <input type="text" value={ny.tittel} onChange={(e) => setNy({ ...ny, tittel: e.target.value })} placeholder="F.eks. Skifte råtten svill under vindu" required /></label>
         <label className="field"><span className="label">Beskrivelse</span>
@@ -400,6 +424,13 @@ function TilleggDel({ p }: { p: Prosjekt }) {
         </div>
         <label className="field"><span className="label">Materiell</span>
           <input type="text" value={ny.materiell} onChange={(e) => setNy({ ...ny, materiell: e.target.value })} placeholder="F.eks. 2 stk 48x148 impregnert, 3 m" /></label>
+        {ns && saker.length > 0 && (
+          <label className="field"><span className="label">Hører til sak</span>
+            <select value={ny.sak} onChange={(e) => setNy({ ...ny, sak: e.target.value })}>
+              <option value="">Ingen sak ennå</option>
+              {saker.map((s) => <option key={s.id} value={s.id}>{`Sak ${s.nr}: ${s.tittel}`}</option>)}
+            </select></label>
+        )}
         <div><button className="btn primary" disabled={!ny.tittel.trim()}>Registrer</button></div>
       </form>
 
@@ -417,14 +448,17 @@ function TilleggDel({ p }: { p: Prosjekt }) {
                   <div className="s"><b>{`Ført ${t2(fort(x.id))} t`}</b>{x.timer != null ? ` av anslått ${t2(x.timer)} t` : ""}{x.timer != null && fort(x.id) > x.timer ? " – over anslaget" : ""}</div>
                   <div className="s">{["", x.pris != null ? `kr ${x.pris.toLocaleString("nb-NO")} eks. mva` : "", x.materiell].filter(Boolean).join(" · ")}</div>
                   {x.beskrivelse && <div className="s">{x.beskrivelse}</div>}
-                  {x.signert_tid && <div className="s">Signert av {x.signert_navn} {new Date(x.signert_tid).toLocaleDateString("nb-NO", { day: "numeric", month: "short" })}</div>}
+                  {ns && !planlegger && sakNavn(x.sak_id) && <div className="s">{sakNavn(x.sak_id)}</div>}
+                  {ns && x.bh_ref ? <Godkjent t={x} /> : x.signert_tid && <div className="s">Signert av {x.signert_navn} {new Date(x.signert_tid).toLocaleDateString("nb-NO", { day: "numeric", month: "short" })}</div>}
                 </div>
                 <div className="acts">
-                  <span className={`chip ${tilleggKlasse[x.status]}`}>{TILLEGG_STATUS[x.status]}</span>
-                  {x.status === "utkast" && <button className="btn sm ok" onClick={() => setSigner(x)}>Kunden signerer</button>}
+                  <span className={`chip ${tilleggKlasse[x.status]}`}>{ns ? NS_TILLEGG_STATUS[x.status] : TILLEGG_STATUS[x.status]}</span>
+                  {ns && x.status !== "avvist" && <KobleSak t={x} k={ns} />}
+                  {ns ? planlegger && x.status === "utkast" && godkjenn !== x.id && <button className="btn sm ok" onClick={() => setGodkjenn(x.id)}>Godkjent av byggherren</button> : x.status === "utkast" && <button className="btn sm ok" onClick={() => setSigner(x)}>Kunden signerer</button>}
                   {leder && x.status === "signert" && <button className="btn sm" onClick={() => kjor(() => api.lagreTillegg({ id: x.id, prosjekt_id: p.id, tittel: x.tittel, status: "fakturert" }).then(() => {}), "Merket som fakturert")}>Fakturert</button>}
                   {leder && x.status === "utkast" && <button className="btn sm no" onClick={() => kjor(() => api.lagreTillegg({ id: x.id, prosjekt_id: p.id, tittel: x.tittel, status: "avvist" }).then(() => {}), "Avvist")}>Avvis</button>}
                 </div>
+                {ns && godkjenn === x.id && <div className="full"><GodkjennBh t={x} k={ns} lukk={() => setGodkjenn(null)} /></div>}
                 {x.signatur && <div className="full"><img src={x.signatur} alt={`Signatur ${x.signert_navn}`} style={{ maxWidth: 240, background: "#fff", border: "1px solid var(--line)", borderRadius: 6 }} /></div>}
               </div>
             ))}

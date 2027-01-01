@@ -115,6 +115,15 @@ export interface Data {
   sjekklisteMaler?: import("./kvalitet").SjekklisteMal[];
   /** Befaringer (før tilbud, underveis og overtakelse) */
   befaringer?: import("./befaring").Befaring[];
+  /** ByggLogg Kontrakt: NS-kontrakter per prosjekt, kontraktsfrister, NS-saker og varsler */
+  kontrakter?: import("./ns").NsKontrakt[];
+  kontraktFrister?: import("./ns").KontraktFrist[];
+  nsSaker?: import("./ns").NsSak[];
+  nsVarsler?: import("./ns").NsVarsel[];
+  /** «Kan gi krav?»-forslag som prosjektleder har sagt er ikke relevante */
+  nsForslagAvvist?: { kontrakt_id: string; kilde: import("./kravForslag").ForslagKilde; kilde_id: string }[];
+  /** Ferdiggrad anslått av prosjektleder (sluttprognosen) */
+  kontraktFremdrift?: import("./prognose").Fremdrift[];
   sja?: import("./kvalitet").Sja[];
   bestillinger?: import("./kvalitet").Bestilling[];
   /** Reklamasjoner og bedriftens faste reklamasjonsprosjekt */
