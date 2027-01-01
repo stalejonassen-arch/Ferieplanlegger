@@ -124,7 +124,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/0083_dagbok_bare_fakturerbart.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0084_befaring.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0085_ai.sql", "utf8"));
-  for (const f of ["0081_hms", "0082_timer_overstyring", "0083_rett_stempling", "0084_stemple_overlapp", "0085_befaring_rom", "0087_kontrakt"]) await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
+  for (const f of ["0081_hms", "0082_timer_overstyring", "0083_rett_stempling", "0084_stemple_overlapp", "0085_befaring_rom", "0086_egen_bedrift_paa_nye_rader", "0087_kontrakt"]) await db.exec(readFileSync(`supabase/migrations/${f}.sql`, "utf8"));
   await db.exec(`
     update public.ansatte set epost='${JIM}' where navn='Jim Kato';
     update public.ansatte set epost='${MADS}' where navn='Mads Kjerstad';
@@ -652,6 +652,61 @@ describe("flere bedrifter", () => {
     await as(STALE, "select public.sett_abonnement($1::smallint, true)", [r.id]);
     expect((await as(STALE, "select * from public.plattform_oversikt()")).length).toBe(2);
     expect(await as(JIM, "select * from public.plattform_oversikt()")).toHaveLength(0);
+  });
+});
+
+describe("Kontrakt mellom bedrifter", () => {
+  const ANNEN = "leder@annen.no";
+  it("en annen bedrift kan opprette egne prosjekter og kunder, og synken bestemmer bedriften selv", async () => {
+    const [b] = (await db.query<any>("select bedrift_id from public.ansatte where epost = $1", [ANNEN])).rows;
+    const [ku] = await as<any>(ANNEN, "insert into public.kunder (navn) values ('Borettslaget') returning id, bedrift_id");
+    const [p] = await as<any>(ANNEN, "insert into public.prosjekter (navn, kunde_id) values ('Balkonger', $1) returning bedrift_id", [ku.id]);
+    expect([Number(ku.bedrift_id), Number(p.bedrift_id)]).toEqual([Number(b.bedrift_id), Number(b.bedrift_id)]);
+    // Selv om bedrift_id sendes inn, havner raden i egen bedrift
+    const [q] = await as<any>(ANNEN, "insert into public.prosjekter (navn, bedrift_id) values ('Forsøk', 1) returning bedrift_id");
+    expect(Number(q.bedrift_id)).toBe(Number(b.bedrift_id));
+    // Synk uten innlogget bruker
+    const [v] = (await db.query<any>("insert into public.prosjekter (navn, bedrift_id, visma_nr) values ('Fra synk', $1, 987654) returning bedrift_id", [b.bedrift_id])).rows;
+    expect(Number(v.bedrift_id)).toBe(Number(b.bedrift_id));
+  });
+  it("en annen bedrift ser, endrer eller kobler seg ikke på kontrakter, saker og varsler", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Hemmelig fasade') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard, kontraktssum, fakturert_hittil) values ($1, '8405', 1000000, 250000) returning id, fakturert_hittil", [p.id]);
+    expect(Number(k.fakturert_hittil)).toBe(250000);
+    const nySak = "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel, ansvarlig_id) values ($1, $2, 0, 'irregulaer', 'Sak', $3) returning id";
+    const [s] = await as<any>(STALE, nySak, [k.id, p.id, null]);
+    const [v] = await as<any>(STALE, "insert into public.ns_varsler (sak_id, retning, type, tekst) values ($1, 'ut', 'varsel', 'Vi varsler') returning id", [s.id]);
+    await as(STALE, "insert into public.kontrakt_frister (kontrakt_id, type, tittel, dato) values ($1, 'delfrist', 'Nord', '2031-01-01')", [k.id]);
+    await as(STALE, "insert into public.kontrakt_fremdrift (kontrakt_id, prosent) values ($1, 40)", [k.id]);
+    await as(STALE, "insert into public.ns_forslag_avvist (kontrakt_id, kilde, kilde_id) values ($1, 'dagbok', 'x')", [k.id]);
+    // Ser ingenting
+    for (const t of ["kontrakter", "kontrakt_frister", "ns_saker", "ns_varsler", "ns_forslag_avvist", "kontrakt_fremdrift"])
+      expect(await as(ANNEN, `select * from public.${t}`), t).toHaveLength(0);
+    // Kan ikke endre, slette eller legge til
+    await as(ANNEN, "update public.kontrakter set kontraktssum = 1 where id = $1", [k.id]);
+    await as(ANNEN, "delete from public.ns_varsler where id = $1", [v.id]);
+    await as(ANNEN, "delete from public.kontrakter where id = $1", [k.id]);
+    expect(Number((await as<any>(STALE, "select kontraktssum from public.kontrakter where id = $1", [k.id]))[0].kontraktssum)).toBe(1000000);
+    expect(await as(STALE, "select id from public.ns_varsler where id = $1", [v.id])).toHaveLength(1);
+    await expect(as(ANNEN, nySak, [k.id, p.id, null])).rejects.toThrow();
+    await expect(as(ANNEN, "insert into public.ns_varsler (sak_id, retning, type) values ($1, 'ut', 'varsel')", [s.id])).rejects.toThrow();
+    await expect(as(ANNEN, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405')", [p.id])).rejects.toThrow();
+    await expect(as(ANNEN, "insert into public.kontrakt_fremdrift (kontrakt_id, prosent) values ($1, 10)", [k.id])).rejects.toThrow();
+    // Ansvarlig må være i samme bedrift, ellers går fristvarselet til en annen kunde
+    const [fremmed] = await as<any>(ANNEN, "select id from public.ansatte where navn = 'Anne Leder'");
+    await expect(as(STALE, nySak, [k.id, p.id, fremmed.id])).rejects.toThrow(/ansvarlige/);
+    await expect(as(STALE, "update public.ns_saker set ansvarlig_id = $2 where id = $1", [s.id, fremmed.id])).rejects.toThrow(/ansvarlige/);
+    await expect(as(STALE, "update public.kontrakter set fakturert_hittil = -1 where id = $1", [k.id])).rejects.toThrow();
+    // Begge bedriftene kan ha hver sin kontrakt, og begge starter på sak 1
+    const [p2] = await as<any>(ANNEN, "insert into public.prosjekter (navn) values ('Annen fasade') returning id");
+    const [k2] = await as<any>(ANNEN, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8415') returning id", [p2.id]);
+    const [s2] = await as<any>(ANNEN, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'mengde', 'Sak') returning nr", [k2.id, p2.id]);
+    expect(Number(s2.nr)).toBe(1);
+  });
+  it("fristjobben bruker adressen til plattformens egne funksjoner", async () => {
+    const [f] = (await db.query<any>("select prosrc from pg_proc where proname = 'frist_varsle'")).rows;
+    expect(f.prosrc).toContain("functions_url");
+    expect(f.prosrc).not.toContain("supabase.co");
   });
 });
 
