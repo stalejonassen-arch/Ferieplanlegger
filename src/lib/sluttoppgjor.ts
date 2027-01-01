@@ -41,7 +41,7 @@ const sakStatus = (s: NsSak["status"]): LinjeStatus | null =>
   s === "avklart" ? "godkjent" : s === "avvist" ? "avvist" : s === "bestridt" ? "bestridt" : s === "lukket" ? null : "krevd";
 
 export function sluttoppgjor(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "overtakelse" | "sluttoppstilling_sendt">,
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "overtakelse" | "sluttoppstilling_sendt" | "fakturert_hittil">,
   x: { saker: NsSak[]; varsler: NsVarsel[]; tillegg: RegTillegg[]; ordrer?: OkonomiOrdre[]; egetKundenr?: number | null },
 ): Sluttoppgjor {
   const saker = x.saker.filter((s) => s.kontrakt_id === k.id).sort((a, b) => a.nr - b.nr);
@@ -89,12 +89,13 @@ export function sluttoppgjor(
   const sum = (st: LinjeStatus) => linjer.filter((l) => l.status === st).reduce((n, l) => n + (l.belop ?? 0), 0);
   const godkjent = sum("godkjent"), krevd = sum("krevd"), bestridt = sum("bestridt"), avvist = sum("avvist");
   const ordrer = (x.ordrer ?? []).filter((o) => o.prosjekt_id === k.prosjekt_id && o.transaksjonstype === 1 && o.ordretype !== 5 && (x.egetKundenr == null || o.kunde_nr !== x.egetKundenr));
-  const fakturert = ordrer.length ? ordrer.reduce((n, o) => n + o.fakturert, 0) : tl.filter((t) => t.status === "fakturert").reduce((n, t) => n + pris(t), 0);
+  const fakturert = ordrer.length ? ordrer.reduce((n, o) => n + o.fakturert, 0) : k.fakturert_hittil != null ? k.fakturert_hittil : tl.filter((t) => t.status === "fakturert").reduce((n, t) => n + pris(t), 0);
   const sluttsum = k.kontraktssum != null ? k.kontraktssum + godkjent + krevd + bestridt : null;
   const dagerKrevd = linjer.filter((l) => l.status === "krevd" || l.status === "bestridt").reduce((n, l) => n + (l.dager ?? 0), 0);
   const dagerGodkjent = linjer.filter((l) => l.status === "godkjent").reduce((n, l) => n + (l.dager ?? 0), 0);
   const sendt = !!k.sluttoppstilling_sendt;
   if (k.kontraktssum == null) advarsler.unshift("Kontraktssummen mangler – legg den inn på kontrakten.");
+  if (k.kontraktssum != null && !ordrer.length && k.fakturert_hittil == null) advarsler.push("Fakturert beløp er ikke registrert, så «til gode» kan være for høyt. Legg inn fakturert til nå på kontrakten.");
   if (!k.overtakelse) advarsler.push("Overtakelsen er ikke registrert. Fristen for sluttoppstillingen regnes fra overtakelsen.");
 
   return {

@@ -89,4 +89,15 @@ describe("kontraktOkonomi", () => {
     const o = kontraktOkonomi({ ...k, sluttfrist: "2026-12-09" }, x, idag);
     expect(o.signaler.some((s) => s.hva.startsWith("Sluttfristen er passert"))).toBe(false);
   });
+
+  it("uten Visma brukes beløpet ført på kontrakten, og Visma går foran når ordrene finnes", () => {
+    const x = { prosjekt, kalkyle: 100, timer: [{ prosjekt_id: "p1", timer: 60 }], tillegg: [], saker: [] };
+    const o = kontraktOkonomi({ ...k, fakturert_hittil: 200_000 }, x, idag);
+    expect(o).toMatchObject({ fakturertKilde: "manuell", fakturert: 200_000, gjenstar: 800_000 });
+    expect(o.signaler.map((s) => s.hva)).toContain("Arbeidet ligger foran faktureringen");
+    const ordrer = [{ prosjekt_id: "p1", kunde_nr: 1, transaksjonstype: 1, ordretype: 1, fakturert: 500_000, kostnad: 0 }];
+    expect(kontraktOkonomi({ ...k, fakturert_hittil: 200_000 }, { ...x, ordrer }, idag)).toMatchObject({ fakturertKilde: "visma", fakturert: 500_000 });
+    // Ikke ført noe sted: ingen falske signaler om at faktureringen henger etter
+    expect(kontraktOkonomi(k, x, idag).signaler.map((s) => s.hva)).not.toContain("Arbeidet ligger foran faktureringen");
+  });
 });

@@ -17,9 +17,9 @@ export type KontraktOkonomi = {
   godkjenteTillegg: number;
   /** Kontraktssum + godkjente tillegg */
   kontraktsverdi: number | null;
-  /** Fakturert kunden: salgsordrer i Visma når de finnes, ellers fakturerte tillegg */
+  /** Fakturert kunden: salgsordrer i Visma når de finnes, ellers beløpet ført på kontrakten, ellers fakturerte tillegg */
   fakturert: number;
-  fakturertKilde: "visma" | "tillegg";
+  fakturertKilde: "visma" | "manuell" | "tillegg";
   /** Kontraktsverdi minus fakturert */
   gjenstar: number | null;
   andelFakturert: number | null;
@@ -54,7 +54,7 @@ export const ENDRING_GRENSE = 15;
 
 /** Økonomien på kontrakten. `opprettet` på tilleggene brukes til å finne dem som har ventet lenge. */
 export function kontraktOkonomi(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse">,
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse" | "fakturert_hittil">,
   x: {
     prosjekt: OkonomiProsjekt;
     saker: NsSak[];
@@ -90,8 +90,8 @@ export function kontraktOkonomi(
   const kundeOrdrer = ordrer.filter((o) => eget == null || o.kunde_nr !== eget);
   const vismaFakturert = kundeOrdrer.reduce((n, o) => n + o.fakturert, 0);
   const materiell = eget == null ? 0 : ordrer.filter((o) => o.kunde_nr === eget).reduce((n, o) => n + o.kostnad, 0);
-  const fakturertKilde: KontraktOkonomi["fakturertKilde"] = kundeOrdrer.length ? "visma" : "tillegg";
-  const fakturert = fakturertKilde === "visma" ? vismaFakturert : fakturerteTillegg;
+  const fakturertKilde: KontraktOkonomi["fakturertKilde"] = kundeOrdrer.length ? "visma" : k.fakturert_hittil != null ? "manuell" : "tillegg";
+  const fakturert = fakturertKilde === "visma" ? vismaFakturert : fakturertKilde === "manuell" ? k.fakturert_hittil! : fakturerteTillegg;
 
   const kontraktsverdi = k.kontraktssum != null ? k.kontraktssum + godkjenteTillegg : null;
   const gjenstar = kontraktsverdi != null ? kontraktsverdi - fakturert : null;
@@ -112,7 +112,7 @@ export function kontraktOkonomi(
     signaler.push({ niva: "hoy", hva: `${t1(brukt - ramme)} t over kalkylen`, detalj: "Timene er brukt opp, også med godkjente tillegg. Sjekk om noe av arbeidet er endringer som skal varsles." });
   else if (timer.andel != null && timer.andel >= 85 && x.prosjekt.aktiv)
     signaler.push({ niva: "middels", hva: `${Math.round(timer.andel)} % av timene er brukt`, detalj: `${t1(ramme! - brukt)} t igjen av kalkylen med godkjente tillegg.` });
-  if (fakturertKilde === "visma" && timer.andel != null && andelFakturert != null && timer.andel - andelFakturert > FORAN_PP)
+  if (fakturertKilde !== "tillegg" && timer.andel != null && andelFakturert != null && timer.andel - andelFakturert > FORAN_PP)
     signaler.push({ niva: "middels", hva: "Arbeidet ligger foran faktureringen", detalj: `${Math.round(timer.andel)} % av timene er brukt, men bare ${Math.round(andelFakturert)} % av kontraktsverdien er fakturert.` });
   if (ikkeFakturerteTillegg > 0)
     signaler.push({ niva: "middels", hva: `${kr(ikkeFakturerteTillegg)} i godkjente tillegg er ikke fakturert` });

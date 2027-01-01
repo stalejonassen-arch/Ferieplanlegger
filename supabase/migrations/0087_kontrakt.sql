@@ -13,6 +13,7 @@ create table public.kontrakter (
   standard              text not null check (standard in ('8405', '8406', '8407', '8415', '8416', '8417')),
   kontraktssum          numeric(14,2),
   dagmulkt_promille     numeric(5,2) check (dagmulkt_promille is null or dagmulkt_promille between 0 and 100),
+  fakturert_hittil      numeric(14,2) check (fakturert_hittil is null or fakturert_hittil >= 0), -- ført for hånd når fakturaene ikke hentes fra Visma (eks. mva)
   sluttfrist            date,
   overtakelse           date,
   sluttoppstilling_sendt date,                        -- når sluttoppstillingen ble sendt byggherren
@@ -183,6 +184,10 @@ begin
   if k.bedrift_id is distinct from public.min_bedrift() then raise exception 'Kontrakten finnes ikke.'; end if;
   new.bedrift_id := k.bedrift_id;
   new.prosjekt_id := k.prosjekt_id;
+  -- Ansvarlig, avvik og dagbok må høre til samme bedrift, ellers kan et varsel havne hos en annen kunde
+  if new.ansvarlig_id is not null and not exists (select 1 from public.ansatte where id = new.ansvarlig_id and bedrift_id = k.bedrift_id) then raise exception 'Den ansvarlige finnes ikke.' using errcode = 'P0001'; end if;
+  if new.avvik_id is not null and not exists (select 1 from public.avvik where id = new.avvik_id and bedrift_id = k.bedrift_id) then raise exception 'Avviket finnes ikke.' using errcode = 'P0001'; end if;
+  if new.dagbok_id is not null and not exists (select 1 from public.dagbok where id = new.dagbok_id and bedrift_id = k.bedrift_id) then raise exception 'Dagboken finnes ikke.' using errcode = 'P0001'; end if;
   if tg_op = 'INSERT' then
     perform pg_advisory_xact_lock(hashtext(new.kontrakt_id::text));
     new.nr := coalesce((select max(nr) from public.ns_saker where kontrakt_id = new.kontrakt_id), 0) + 1;

@@ -1494,7 +1494,8 @@ export const LT_TEKST: Record<string, string> = {
 "Ingen signaler: timer, fakturering og tillegg ser ut til å henge sammen.": "Signalų nėra: valandos, sąskaitos ir priedai atrodo suderinti.",
 "Prosjektet har ingen kalkyle, så timene kan ikke sammenlignes. Legg inn kalkulerte timer under Oversikt.": "Projektas neturi sąmatos, todėl valandų palyginti negalima. Įveskite apskaičiuotas valandas skiltyje Apžvalga.",
 "Tallene er eks. mva. Fakturert er salgsordrene i Visma på prosjektet.": "Sumos be PVM. Išrašyta – tai projekto pardavimo užsakymai Visma.",
-"Tallene er eks. mva. Fakturert er tilleggene som er merket fakturert (ingen salgsordrer fra Visma på prosjektet).": "Sumos be PVM. Išrašyta – tai priedai, pažymėti kaip išrašyti (projekte nėra Visma užsakymų).",
+"Tallene er eks. mva. Fakturert er beløpet som er ført på kontrakten.": "Sumos be PVM. Išrašyta – sutartyje įvesta suma.",
+"Tallene er eks. mva. Fakturert beløp er ikke registrert. Legg inn fakturert til nå under Kontrakten.": "Sumos be PVM. Išrašyta suma neįvesta. Įveskite ją sutartyje.",
 "Timene er brukt opp, også med godkjente tillegg. Sjekk om noe av arbeidet er endringer som skal varsles.": "Valandos išnaudotos, net su patvirtintais priedais. Patikrinkite, ar dalis darbų nėra pakeitimai, apie kuriuos reikia pranešti.",
 "Uten beløp er kravet vanskelig å følge opp i sluttoppgjøret.": "Be sumos reikalavimą sunku sekti galutiniame atsiskaityme.",
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Patikrinkite, ar dėl vėlavimo pareikalauta pratęsti terminą.",
@@ -1556,6 +1557,12 @@ export const LT_TEKST: Record<string, string> = {
  "Et av bildene på saken kunne ikke hentes. Prøv igjen.": "Nepavyko gauti vienos nuotraukos. Bandykite dar kartą.",
  "Varsle før arbeidet fortsetter, ellers kan kravet gå tapt.": "Praneškite prieš tęsdami darbus, kitaip reikalavimas gali būti prarastas.",
  "Standarden har en grense på 15 % netto for hva som kan pålegges som endringer. Sjekk kontrakten før dere tar på dere mer.": "Standartas nustato 15 % grynąją ribą pakeitimams. Patikrinkite sutartį prieš prisiimdami daugiau.",
+ "Fakturert til nå eks. mva": "Iki šiol išrašyta be PVM",
+ "Dagmulkt (promille per hverdag)": "Netesybos (promilės per darbo dieną)",
+ "F.eks. 870 000": "Pvz., 870 000",
+ "Fakturert til nå må være et tall (kroner eks. mva).": "Išrašyta suma turi būti skaičius (kronos be PVM).",
+ "Fakturert beløp er ikke registrert, så «til gode» kan være for høyt. Legg inn fakturert til nå på kontrakten.": "Išrašyta suma neįvesta, todėl likutis gali būti per didelis. Įveskite iki šiol išrašytą sumą sutartyje.",
+ "Den ansvarlige finnes ikke.": "Atsakingas asmuo nerastas.",
 };
 export const LT_MALER: [string, string][] = [
  ["^Varsle hovedentreprenøren: (.+) \\(sak (\\d+)\\)$", "Praneškite generaliniam rangovui: $1 (byla $2)"],

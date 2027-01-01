@@ -167,6 +167,8 @@ export interface NsKontrakt extends Kontrakt {
   prosjekt_id: string;
   kontraktssum: number | null;
   dagmulkt_promille: number | null;
+  /** Fakturert til nå eks. mva, ført for hånd. Brukes når salgsordrene ikke kommer fra Visma */
+  fakturert_hittil?: number | null;
   sikkerhet: string;
   /** Byggherrens representant */
   bh_navn: string; bh_epost: string; bh_telefon: string;
@@ -234,7 +236,7 @@ export function sorterSaker<T extends Pick<Sak, "status" | "nr">>(saker: T[]): T
 /** Feltene i kontraktsskjemaet slik de skrives inn */
 export type KontraktSkjema = {
   standard: Standard; kontraktssum: string; dagmulkt: string; sluttfrist: string; overtakelse: string; varsel_dager: string;
-  bh_navn: string; bh_epost: string; bh_telefon: string; epost_skriftlig: boolean; bh_skjema: boolean; sikkerhet: string; notat: string;
+  bh_navn: string; bh_epost: string; bh_telefon: string; epost_skriftlig: boolean; bh_skjema: boolean; sikkerhet: string; notat: string; fakturert: string;
 };
 
 export function tilSkjema(k?: NsKontrakt | null): KontraktSkjema {
@@ -243,7 +245,7 @@ export function tilSkjema(k?: NsKontrakt | null): KontraktSkjema {
     standard: k?.standard ?? "8405", kontraktssum: tall(k?.kontraktssum), dagmulkt: tall(k?.dagmulkt_promille),
     sluttfrist: k?.sluttfrist ?? "", overtakelse: k?.overtakelse ?? "", varsel_dager: String(k?.varsel_dager ?? 5),
     bh_navn: k?.bh_navn ?? "", bh_epost: k?.bh_epost ?? "", bh_telefon: k?.bh_telefon ?? "",
-    epost_skriftlig: k?.epost_skriftlig ?? false, bh_skjema: k?.bh_skjema ?? false, sikkerhet: k?.sikkerhet ?? "", notat: k?.notat ?? "",
+    epost_skriftlig: k?.epost_skriftlig ?? false, bh_skjema: k?.bh_skjema ?? false, sikkerhet: k?.sikkerhet ?? "", notat: k?.notat ?? "", fakturert: tall(k?.fakturert_hittil),
   };
 }
 
@@ -261,12 +263,14 @@ export function fraSkjema(f: KontraktSkjema, prosjekt_id: string, id?: string): 
   if (Number.isNaN(sum)) return { feil: "Kontraktssummen må være et tall (kroner eks. mva)." };
   const dm = lesTall(f.dagmulkt);
   if (Number.isNaN(dm) || (dm != null && dm > 100)) return { feil: "Dagmulkten må være mellom 0 og 100 promille." };
+  const fakt = lesTall(f.fakturert);
+  if (Number.isNaN(fakt)) return { feil: "Fakturert til nå må være et tall (kroner eks. mva)." };
   const vd = lesTall(f.varsel_dager);
   if (vd == null || Number.isNaN(vd) || !Number.isInteger(vd) || vd < 1 || vd > 30) return { feil: "Egen varslingsfrist må være mellom 1 og 30 dager." };
   const epost = f.bh_epost.trim();
   if (epost && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) return { feil: "E-postadressen til byggherrens representant ser ikke riktig ut." };
   return { ok: {
-    ...(id ? { id } : {}), prosjekt_id, standard: f.standard, kontraktssum: sum, dagmulkt_promille: dm,
+    ...(id ? { id } : {}), prosjekt_id, standard: f.standard, kontraktssum: sum, dagmulkt_promille: dm, fakturert_hittil: fakt,
     sluttfrist: f.sluttfrist || null, overtakelse: f.overtakelse || null, varsel_dager: vd,
     bh_navn: f.bh_navn.trim(), bh_epost: epost, bh_telefon: f.bh_telefon.trim(),
     epost_skriftlig: f.epost_skriftlig, bh_skjema: f.bh_skjema, sikkerhet: f.sikkerhet.trim(), notat: f.notat.trim(),
