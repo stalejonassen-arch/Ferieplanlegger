@@ -7,6 +7,7 @@ import { langDato } from "../lib/ferie";
 import { apneProsjektDel } from "../lib/navigasjon";
 import { NIVA_CHIP, NIVA_TEKST, fristoversikt } from "../lib/ns";
 import { PROFIL } from "../lib/profil";
+import { timepris } from "../lib/faktura";
 import { ukenr, ukeOppsummering, ukestatus, ukestatusEpost } from "../lib/ukestatus";
 
 /** Antall frister som er passert på tvers av prosjektene (tallet på fanen) */
@@ -65,6 +66,7 @@ export function Ukestatus() {
     kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [],
     prosjekter: d.prosjekter, tillegg: d.tillegg, timer: d.timer, ordrer: d.ordrer, egetKundenr: d.egetKundenr,
     dagbok: d.dagbok, avvik: d.avvik, avvist: d.nsForslagAvvist ?? [],
+    fremdrift: d.kontraktFremdrift, timepris: timepris(d, Number(idag.slice(0, 4))),
   }, idag);
   if (!liste.length) return null;
   const kr = (n: number) => `kr ${Math.round(n).toLocaleString("nb-NO")}`;

@@ -135,7 +135,7 @@ async function alle<T>(q: (fra: number, til: number) => PromiseLike<{ data: T[] 
 async function ukeJobb(test: boolean): Promise<Response> {
   const idag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" });
   const uke = ukenr(idag);
-  const { data: bedrifter } = await sb.from("bedrifter").select("id, navn, moduler_av, eget_kundenr, drakt");
+  const { data: bedrifter } = await sb.from("bedrifter").select("id, navn, moduler_av, eget_kundenr, drakt, timepris");
   const paa = (bedrifter ?? []).filter((b) => kontraktPaa(b.moduler_av));
   if (!paa.length) return Response.json({ idag, sendt: 0, grunn: "Kontrakt-modulen er ikke slått på" });
   const fra30 = new Date(Date.parse(idag) - 31 * 864e5).toISOString().slice(0, 10);
@@ -149,7 +149,7 @@ async function ukeJobb(test: boolean): Promise<Response> {
     if (error) return Response.json({ idag, sendt: 0, grunn: "tabellene for Kontrakt finnes ikke (migrering 0087 er ikke kjørt)" });
     if (!kontrakter?.length) continue;
     const kid = kontrakter.map((k) => k.id), pid = kontrakter.map((k) => k.prosjekt_id);
-    const [saker, kfrister, prosjekter, ansatte, tillegg, timer, ordrer, dagbok, avvik, avvist] = await Promise.all([
+    const [saker, kfrister, prosjekter, ansatte, tillegg, timer, ordrer, dagbok, avvik, avvist, fremdrift] = await Promise.all([
       sb.from("ns_saker").select("*").in("kontrakt_id", kid),
       sb.from("kontrakt_frister").select("*").in("kontrakt_id", kid),
       sb.from("prosjekter").select("id, navn, aktiv, estimert_timer, visma_kalkyle_timer").in("id", pid),
@@ -160,6 +160,7 @@ async function ukeJobb(test: boolean): Promise<Response> {
       sb.from("dagbok").select("id, prosjekt_id, ansatt_id, dato, tekst, hindringer").in("prosjekt_id", pid).gte("dato", fra30),
       sb.from("avvik").select("id, prosjekt_id, meldt_av, tittel, beskrivelse, opprettet").in("prosjekt_id", pid).gte("opprettet", fra30),
       sb.from("ns_forslag_avvist").select("kontrakt_id, kilde, kilde_id").in("kontrakt_id", kid),
+      sb.from("kontrakt_fremdrift").select("id, kontrakt_id, dato, prosent, merknad, registrert_av").in("kontrakt_id", kid),
     ]);
     const sid = (saker.data ?? []).map((s) => s.id);
     const varsler = sid.length ? (await sb.from("ns_varsler").select("*").in("sak_id", sid)).data ?? [] : [];
@@ -171,6 +172,7 @@ async function ukeJobb(test: boolean): Promise<Response> {
       ordrer: (ordrer.data ?? []).map((o) => ({ ...o, fakturert: Number(o.fakturert), kostnad: Number(o.kostnad), transaksjonstype: Number(o.transaksjonstype), ordretype: Number(o.ordretype), kunde_nr: o.kunde_nr == null ? null : Number(o.kunde_nr) })),
       egetKundenr: b.eget_kundenr == null ? null : Number(b.eget_kundenr),
       dagbok: dagbok.data ?? [], avvik: avvik.data ?? [], avvist: avvist.data ?? [],
+      fremdrift: (fremdrift.data ?? []).map((f) => ({ ...f, prosent: Number(f.prosent) })), timepris: b.timepris == null ? null : Number(b.timepris),
     }, idag);
     if (!liste.length) continue;
     const { emne, html } = ukestatusEpost(liste, { firma: b.navn, uke, lenke: `${APP_URL}#fristoversikt`, hoved: b.drakt?.hoved });

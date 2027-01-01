@@ -115,6 +115,8 @@ export interface Data {
   nsVarsler?: import("./ns").NsVarsel[];
   /** «Kan gi krav?»-forslag som prosjektleder har sagt er ikke relevante */
   nsForslagAvvist?: { kontrakt_id: string; kilde: import("./kravForslag").ForslagKilde; kilde_id: string }[];
+  /** Ferdiggrad anslått av prosjektleder (sluttprognosen) */
+  kontraktFremdrift?: import("./prognose").Fremdrift[];
   sja?: import("./kvalitet").Sja[];
   bestillinger?: import("./kvalitet").Bestilling[];
   /** Reklamasjoner og bedriftens faste reklamasjonsprosjekt */

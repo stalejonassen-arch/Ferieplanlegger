@@ -1456,4 +1456,18 @@ describe("kontrakt", () => {
     expect(await as<any>(JIM, "select kilde_id from public.ns_forslag_avvist where kontrakt_id = $1", [k.id])).toHaveLength(1);
     await expect(as(STALE, "delete from public.ns_forslag_avvist where kontrakt_id = $1 returning kilde_id", [k.id])).resolves.toHaveLength(1);
   });
+  it("ferdiggrad: bare leder og prosjektleder ser og registrerer, ett anslag per dag", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Fremdrift-prosjekt') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    const sql = "insert into public.kontrakt_fremdrift (kontrakt_id, dato, prosent) values ($1, '2027-01-01', $2) on conflict (kontrakt_id, dato) do update set prosent = excluded.prosent returning prosent, registrert_av";
+    await expect(as(JIM, sql, [k.id, 50])).rejects.toThrow();
+    const [f] = await as<any>(STALE, sql, [k.id, 50]);
+    expect(f.registrert_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+    expect(Number((await as<any>(STALE, sql, [k.id, 55]))[0].prosent)).toBe(55);
+    await expect(as(STALE, sql, [k.id, 101])).rejects.toThrow();
+    expect(await as<any>(STALE, "select id from public.kontrakt_fremdrift where kontrakt_id = $1", [k.id])).toHaveLength(1);
+    expect(await as<any>(JIM, "select id from public.kontrakt_fremdrift")).toHaveLength(0);
+    expect(await as("fremmed@example.no", "select id from public.kontrakt_fremdrift")).toHaveLength(0);
+    await expect(as("fremmed@example.no", sql, [k.id, 10])).rejects.toThrow();
+  });
 });

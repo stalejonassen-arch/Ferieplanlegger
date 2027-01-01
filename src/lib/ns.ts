@@ -85,6 +85,18 @@ export function niva(dato: string, idag: string, snartDager = 3): Niva {
   return n < 0 ? "over" : n === 0 ? "idag" : n <= snartDager ? "snart" : "ok";
 }
 
+/** Dagmulkt fra dagen etter fristen til og med `til`, hvis forsinkelsen er vår. Et anslag:
+ *  regnes per hverdag (mandag–lørdag, helligdager trekkes ikke fra), og med tak på 10 % av kontraktssummen etter NS 8405/8415.
+ *  Tellemåten og taket i de andre standardene skal kontrolleres av advokat. null = sum eller sats mangler. */
+export function dagmulkt(k: { standard?: Standard; kontraktssum: number | null; dagmulkt_promille: number | null }, frist: string, til: string): { dager: number; perDag: number; sum: number; tak: boolean } | null {
+  if (k.kontraktssum == null || k.dagmulkt_promille == null) return null;
+  let dager = 0;
+  for (let i = 1, n = dagerMellom(frist, til); i <= n; i++) if (new Date(`${leggTil(frist, i)}T12:00:00Z`).getUTCDay() !== 0) dager++;
+  const perDag = (k.kontraktssum * k.dagmulkt_promille) / 1000;
+  const maks = k.standard && STANDARDER[k.standard].speiler === "8405" ? k.kontraktssum * 0.1 : Infinity;
+  return { dager, perDag, sum: Math.min(maks, perDag * dager), tak: perDag * dager > maks };
+}
+
 /** Alle åpne frister for en kontrakt, sortert med det mest presserende først.
  *  Purring: er en frist passert, går den også til daglig leder. */
 export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: KFrist[], idag: string): Frist[] {

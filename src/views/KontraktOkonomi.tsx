@@ -2,7 +2,9 @@
 // Kontraktsverdi, fakturert, penger i spill og timer mot kalkyle – og signaler når tallene spriker.
 import { useApp } from "../App";
 import { kalkyle, t2, type Prosjekt } from "../lib/timer";
+import { PrognoseDel } from "./Prognose";
 import { kontraktOkonomi, type Signal } from "../lib/kontraktOkonomi";
+import { timepris } from "../lib/faktura";
 import type { NsKontrakt } from "../lib/ns";
 
 const kr = (n: number) => `kr ${Math.round(n).toLocaleString("nb-NO")}`;
@@ -13,11 +15,13 @@ export function KontraktOkonomiDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt;
   const o = kontraktOkonomi(k, {
     prosjekt: p, saker: d.nsSaker ?? [], tillegg: d.tillegg, timer: d.timer,
     ordrer: d.ordrer, egetKundenr: d.egetKundenr, kalkyle: kalkyle(p),
+    fremdrift: d.kontraktFremdrift, timepris: timepris(d, Number(idag.slice(0, 4))),
   }, idag);
   const fakt = o.andelFakturert != null ? Math.min(100, o.andelFakturert) : null;
   const brukt = o.timer.andel != null ? Math.min(100, o.timer.andel) : null;
 
   return (
+    <>
     <section className="panel">
       <h2 style={{ margin: 0 }}>Økonomi og signaler</h2>
       <p className="small muted" style={{ margin: 0 }}>Tallene er eks. mva. {o.fakturertKilde === "visma" ? "Fakturert er salgsordrene i Visma på prosjektet." : "Fakturert er tilleggene som er merket fakturert (ingen salgsordrer fra Visma på prosjektet)."}</p>
@@ -46,6 +50,8 @@ export function KontraktOkonomiDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt;
       )}
       {o.timer.ramme == null && <p className="small muted" style={{ margin: 0 }}>Prosjektet har ingen kalkyle, så timene kan ikke sammenlignes. Legg inn kalkulerte timer under Oversikt.</p>}
     </section>
+    <PrognoseDel k={k} pr={o.prognose} ramme={o.timer.ramme} />
+    </>
   );
 }
 

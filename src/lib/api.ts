@@ -201,6 +201,9 @@ export interface Api {
   /** Delfrister, sluttfrist, ettårsbefaring og andre datoer i kontrakten */
   lagreKontraktFrist(f: import("./ns").NyKontraktFrist): Promise<string>;
   slettKontraktFrist(id: string): Promise<void>;
+  /** Ferdiggraden på en dato. Finnes det et anslag samme dag, erstattes det. */
+  lagreFremdrift(x: import("./prognose").NyFremdrift): Promise<void>;
+  slettFremdrift(id: string): Promise<void>;
   /** NS-sak: alle ansatte kan melde, leder og prosjektleder følger opp. Returnerer id. */
   lagreNsSak(s: import("./ns").NySak): Promise<string>;
   slettNsSak(id: string): Promise<void>;
@@ -328,7 +331,7 @@ function supabaseApi(sb: SupabaseClient): Api {
     async loggUt() { await sb.auth.signOut(); },
     async hent() {
       const fraDato = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10);
-      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, finans, pliste, kontrakter, kFrister, nsSaker, nsVarsler, nsAvvist] = await Promise.all([
+      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, finans, pliste, kontrakter, kFrister, nsSaker, nsVarsler, nsAvvist, kFremdrift] = await Promise.all([
         sb.from("avdelinger").select("*").order("rekkefolge"),
         sb.from("ansatte").select("*"),
         sb.from("ferieaar").select("*"),
@@ -373,6 +376,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         alle(() => sb.from("ns_saker").select("*").order("opprettet", { ascending: false }).order("id"), 20000),
         alle(() => sb.from("ns_varsler").select("*").order("opprettet").order("id"), 50000),
         alle(() => sb.from("ns_forslag_avvist").select("kontrakt_id, kilde, kilde_id").order("tid").order("kilde_id"), 50000),
+        alle(() => sb.from("kontrakt_fremdrift").select("id, kontrakt_id, dato, prosent, merknad, registrert_av").order("dato").order("id"), 50000),
       ]);
       const b0 = (bedrift.data as any[])?.[0] ?? {};
       return {
@@ -411,6 +415,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         nsSaker: nsSaker.error ? [] : (nsSaker.data as any[]).map((x) => ({ ...x, belop: x.belop == null ? null : Number(x.belop) })),
         nsVarsler: nsVarsler.error ? [] : (nsVarsler.data as import("./ns").NsVarsel[]),
         nsForslagAvvist: nsAvvist.error ? [] : (nsAvvist.data as NonNullable<Data["nsForslagAvvist"]>),
+        kontraktFremdrift: kFremdrift.error ? [] : (kFremdrift.data as any[]).map((f) => ({ ...f, prosent: Number(f.prosent) })),
         overstyringer: overst.error ? [] : (overst.data as any[]).map((o) => ({ ...o, normal: o.normal == null ? null : Number(o.normal), ot50: o.ot50 == null ? null : Number(o.ot50), ot100: o.ot100 == null ? null : Number(o.ot100), lunsjtrekk: o.lunsjtrekk == null ? null : Number(o.lunsjtrekk) })),
         sja: sjaer.error ? [] : sjaer.data,
         bestillinger: bestillinger.error ? [] : bestillinger.data,
@@ -467,6 +472,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         .on("postgres_changes", { event: "*", schema: "public", table: "ns_saker" }, snart)
         .on("postgres_changes", { event: "*", schema: "public", table: "ns_varsler" }, snart)
         .on("postgres_changes", { event: "*", schema: "public", table: "ns_forslag_avvist" }, snart)
+        .on("postgres_changes", { event: "*", schema: "public", table: "kontrakt_fremdrift" }, snart)
         .subscribe();
       return () => { sb.removeChannel(ch); sb.removeChannel(kch); };
     },
@@ -550,6 +556,8 @@ function supabaseApi(sb: SupabaseClient): Api {
       return (ok(r) as { id: string }).id;
     },
     async slettKontraktFrist(id) { ok(await sb.from("kontrakt_frister").delete().eq("id", id)); },
+    async lagreFremdrift(x) { ok(await sb.from("kontrakt_fremdrift").upsert({ merknad: "", ...x }, { onConflict: "kontrakt_id,dato" })); },
+    async slettFremdrift(id) { ok(await sb.from("kontrakt_fremdrift").delete().eq("id", id)); },
     async lagreNsSak(x) {
       const { id, ...rad } = x as typeof x & Record<string, unknown>;
       for (const k of ["bedrift_id", "prosjekt_id", "nr", "meldt_av", "opprettet"]) delete (rad as Record<string, unknown>)[k];

@@ -274,13 +274,44 @@ create policy ns_forslag_slett on public.ns_forslag_avvist for delete to authent
 revoke all on public.ns_forslag_avvist from anon;
 grant select, insert, delete on public.ns_forslag_avvist to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Ferdiggrad: prosjektleder anslår hvor langt jobben er kommet. Sluttprognosen (timer, ferdigdato, dagmulkt) regnes i appen.
+-- Bare leder og prosjektleder ser anslagene. Ett anslag per dag per kontrakt.
+-- ---------------------------------------------------------------------------
+create table public.kontrakt_fremdrift (
+  id             uuid primary key default gen_random_uuid(),
+  bedrift_id     smallint not null default 1 references public.bedrifter(id),
+  kontrakt_id    uuid not null references public.kontrakter(id) on delete cascade,
+  dato           date not null default current_date,
+  prosent        numeric(4,1) not null check (prosent between 0 and 100),
+  merknad        text not null default '',
+  registrert_av  uuid references public.ansatte(id) on delete set null,
+  opprettet      timestamptz not null default now(),
+  unique (kontrakt_id, dato)
+);
+create or replace function public.kontrakt_fremdrift_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.bedrift_id := (select bedrift_id from public.kontrakter where id = new.kontrakt_id);
+  if new.bedrift_id is distinct from public.min_bedrift() then raise exception 'Kontrakten finnes ikke.'; end if;
+  new.registrert_av := public.mitt_ansatt_id();
+  return new;
+end $$;
+create trigger kontrakt_fremdrift_vakt before insert or update on public.kontrakt_fremdrift
+  for each row execute function public.kontrakt_fremdrift_vakt();
+alter table public.kontrakt_fremdrift enable row level security;
+create policy kontrakt_fremdrift_alt on public.kontrakt_fremdrift for all to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger()) with check (bedrift_id = public.min_bedrift() and public.er_planlegger());
+revoke all on public.kontrakt_fremdrift from anon;
+grant select, insert, update, delete on public.kontrakt_fremdrift to authenticated;
+
 revoke all on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler from anon;
 grant select, insert, update, delete on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler to authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist;
+    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift;
   end if;
 end $$;
 

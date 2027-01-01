@@ -1,9 +1,10 @@
 // ByggLogg Kontrakt: økonomien på en NS-kontrakt, og signaler når noe ser ut til å gå feil vei.
 // Samler kontraktssum, tillegg, krav, timer mot kalkyle og fakturering (Visma når den finnes).
 // Appen avgjør ingen juridiske spørsmål – den viser tallene og sier fra når de spriker.
-import { leggTil, type NsKontrakt, type NsSak, type RegTillegg } from "./ns.ts";
+import { dagmulkt, leggTil, type NsKontrakt, type NsSak, type RegTillegg } from "./ns.ts";
+import { FORNY_DAGER, prognose, type Fremdrift, type Prognose } from "./prognose.ts";
 
-export type OkonomiTime = { prosjekt_id: string | null; timer: number | string; fakturerbar?: boolean };
+export type OkonomiTime = { prosjekt_id: string | null; dato?: string; timer: number | string; fakturerbar?: boolean };
 export type OkonomiOrdre = { prosjekt_id: string; kunde_nr: number | null; transaksjonstype: number; ordretype: number; fakturert: number; kostnad: number };
 export type OkonomiProsjekt = { id: string; aktiv: boolean; estimert_timer: number | null; visma_kalkyle_timer?: number | null };
 
@@ -33,6 +34,8 @@ export type KontraktOkonomi = {
   /** Materiell ført på eget kundenummer i Visma (kostnad) */
   materiell: number;
   timer: { brukt: number; kalkyle: number | null; tillegg: number; ramme: number | null; igjen: number | null; andel: number | null };
+  /** Hvor jobben lander, når prosjektleder har anslått ferdiggraden */
+  prognose: Prognose | null;
   signaler: Signal[];
 };
 
@@ -47,7 +50,7 @@ export const FORAN_PP = 15;
 
 /** Økonomien på kontrakten. `opprettet` på tilleggene brukes til å finne dem som har ventet lenge. */
 export function kontraktOkonomi(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse">,
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse"> & { standard?: NsKontrakt["standard"] },
   x: {
     prosjekt: OkonomiProsjekt;
     saker: NsSak[];
@@ -56,6 +59,8 @@ export function kontraktOkonomi(
     ordrer?: OkonomiOrdre[];
     egetKundenr?: number | null;
     kalkyle: number | null;
+    fremdrift?: Fremdrift[];
+    timepris?: number | null;
   },
   idag: string,
 ): KontraktOkonomi {
@@ -94,6 +99,9 @@ export function kontraktOkonomi(
   const ramme = x.kalkyle != null && x.kalkyle + tilleggTimer > 0 ? x.kalkyle + tilleggTimer : null;
   const timer = { brukt, kalkyle: x.kalkyle, tillegg: tilleggTimer, ramme, igjen: ramme != null ? ramme - brukt : null, andel: ramme ? (brukt / ramme) * 100 : null };
 
+  const pr = prognose(k, { fremdrift: x.fremdrift ?? [], timer: x.timer, ramme, saker, timepris: x.timepris }, idag);
+  const pagar = x.prosjekt.aktiv && !k.overtakelse;
+
   // Signaler
   const signaler: Signal[] = [];
   if (ramme != null && brukt > ramme)
@@ -113,14 +121,26 @@ export function kontraktOkonomi(
     signaler.push({ niva: "middels", hva: utenBelop.length === 1 ? `Sak ${utenBelop[0]!.nr} er varslet uten beløp` : `${utenBelop.length} varslede saker mangler beløp`, detalj: "Uten beløp er kravet vanskelig å følge opp i sluttoppgjøret.", sak_id: utenBelop[0]!.id });
   if (k.sluttfrist && !k.overtakelse && x.prosjekt.aktiv && k.sluttfrist < idag) {
     const dager = Math.round((Date.parse(idag) - Date.parse(k.sluttfrist)) / 864e5);
-    const perDag = k.kontraktssum != null && k.dagmulkt_promille != null ? (k.kontraktssum * k.dagmulkt_promille) / 1000 : null;
+    const dm = dagmulkt(k, k.sluttfrist, idag);
     signaler.push({ niva: "hoy", hva: `Sluttfristen er passert med ${dager} ${dager === 1 ? "dag" : "dager"}`,
-      detalj: perDag != null ? `Dagmulkt etter kontrakten: ${kr(perDag)} per dag, ${kr(perDag * dager)} så langt, hvis forsinkelsen er vår.` : "Sjekk om det er krevd fristforlengelse for forsinkelsen." });
+      detalj: dm ? `Dagmulkt etter kontrakten: ${kr(dm.perDag)} per hverdag, ${kr(dm.sum)} så langt, hvis forsinkelsen er vår.` : "Sjekk om det er krevd fristforlengelse for forsinkelsen." });
+  }
+  // Prognosen: sier fra før det skjer. Er fristen eller kalkylen alt passert, holder signalene over.
+  if (pr && pagar) {
+    if (pr.forsinket && !(k.sluttfrist! < idag))
+      signaler.push({ niva: "hoy", hva: `Prognose: ferdig ${pr.forsinket} ${pr.forsinket === 1 ? "dag" : "dager"} etter fristen`,
+        detalj: [pr.dagmulkt != null ? `Kan gi ${kr(pr.dagmulkt)} i dagmulkt hvis forsinkelsen er vår.` : "",
+          pr.dagerKrevd ? `${pr.dagerKrevd} ${pr.dagerKrevd === 1 ? "dag" : "dager"} fristforlengelse er meldt, men ikke godkjent.` : "Ingen åpne saker krever fristforlengelse. Skyldes forsinkelsen byggherren, må det varsles."].filter(Boolean).join(" ") });
+    if (pr.avvikTimer != null && ramme != null && brukt <= ramme && pr.avvikTimer > ramme * 0.05)
+      signaler.push({ niva: pr.avvikTimer > ramme * 0.15 ? "hoy" : "middels", hva: `Prognose: ${Math.round(pr.avvikTimer)} t over kalkylen når jobben er ferdig`,
+        detalj: "Sjekk om noe av arbeidet er endringer som skal varsles, mens fristen fortsatt løper." });
+    if (pr.siste.prosent < 100 && pr.alder > FORNY_DAGER)
+      signaler.push({ niva: "middels", hva: `Ferdiggraden er ikke oppdatert på ${pr.alder} dager`, detalj: "Prognosen blir ikke bedre enn siste anslag." });
   }
   signaler.sort((a, b) => (a.niva === b.niva ? 0 : a.niva === "hoy" ? -1 : 1));
 
   return {
     kontraktssum: k.kontraktssum, godkjenteTillegg, kontraktsverdi, fakturert, fakturertKilde, gjenstar, andelFakturert,
-    ikkeFakturerteTillegg, venterTillegg, apneKrav, iSpill: venterTillegg + apneKrav, materiell, timer, signaler,
+    ikkeFakturerteTillegg, venterTillegg, apneKrav, iSpill: venterTillegg + apneKrav, materiell, timer, prognose: pr, signaler,
   };
 }

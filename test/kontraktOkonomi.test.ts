@@ -72,7 +72,7 @@ describe("kontraktOkonomi", () => {
   it("regner dagmulkt når sluttfristen er passert og prosjektet ikke er overtatt", () => {
     const o = kontraktOkonomi({ ...k, sluttfrist: "2026-12-09" }, { prosjekt, kalkyle: null, timer: [], saker: [], tillegg: [] }, idag);
     expect(o.signaler[0]).toMatchObject({ niva: "hoy", hva: "Sluttfristen er passert med 10 dager" });
-    expect(ms(o.signaler[0]!.detalj)).toContain("kr 1 000 per dag, kr 10 000 så langt");
+    expect(ms(o.signaler[0]!.detalj)).toContain("kr 1 000 per hverdag, kr 9 000 så langt");
     const overtatt = kontraktOkonomi({ ...k, sluttfrist: "2026-12-09", overtakelse: "2026-12-08" }, { prosjekt, kalkyle: null, timer: [], saker: [], tillegg: [] }, idag);
     expect(overtatt.signaler).toHaveLength(0);
   });

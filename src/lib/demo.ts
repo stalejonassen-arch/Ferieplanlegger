@@ -111,7 +111,7 @@ function startdata(): Data {
 
 /** ByggLogg Kontrakt i demoen: et borettslag med NS 8405-kontrakt, tre saker og varslene på dem.
  *  Sak 1 er ikke varslet ennå (fristen nærmer seg), sak 2 venter på svar fra byggherren, sak 3 er en godkjent endringsordre. */
-function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler"> {
+function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler" | "kontraktFremdrift"> {
   const idag = isoOf(new Date());
   const tid = (dager: number, kl = "09:00") => new Date(`${addDays(idag, dager)}T${kl}:00`).toISOString();
   const naa = new Date().toISOString();
@@ -141,7 +141,10 @@ function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker"
     varsel("nv2", "ns3", "inn", "varsel", "Endringsordre nr. 1: Kledningen på nordveggen endres til brannklasse B-s1,d0.", -30),
     varsel("nv3", "ns3", "ut", "krav", "Krav etter endringsordre nr. 1: kr 148 000 eks. mva. og 5 dagers fristforlengelse (NS 8405 pkt. 22.1). Spesifikasjon vedlagt.", -27, { svar: "Godkjent på byggemøte.", svar_tid: tid(-22, "10:00") }),
   ];
-  return { kontrakter, kontraktFrister, nsSaker, nsVarsler };
+  // Ferdiggraden uke for uke: fasaden går tregere enn planlagt, så prognosen passerer sluttfristen
+  const kontraktFremdrift = ([[-31, 43], [-17, 51], [-3, 58]] as const).map(([dager, prosent], i) =>
+    ({ id: `kfr${i}`, kontrakt_id: "kt1", dato: addDays(idag, dager), prosent, merknad: i === 2 ? "Østveggen og gavlen gjenstår, og alle balkongene." : "", registrert_av: "butikk2" }));
+  return { kontrakter, kontraktFrister, nsSaker, nsVarsler, kontraktFremdrift };
 }
 
 /** Tilleggsarbeidet i kontraktsdemoen: endringsordre 1 (godkjent av byggherren) og ekstra lekting på sak 1 (ikke godkjent ennå) */
@@ -512,6 +515,7 @@ export function demoApi(): Api {
       const saker = new Set((d.nsSaker ?? []).filter((s) => s.kontrakt_id === id).map((s) => s.id));
       d.kontrakter = (d.kontrakter ?? []).filter((k) => k.id !== id);
       d.kontraktFrister = (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id !== id);
+      d.kontraktFremdrift = (d.kontraktFremdrift ?? []).filter((f) => f.kontrakt_id !== id);
       d.nsSaker = (d.nsSaker ?? []).filter((s) => !saker.has(s.id));
       d.nsVarsler = (d.nsVarsler ?? []).filter((v) => !saker.has(v.sak_id));
       for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id && saker.has(t.sak_id)) t.sak_id = null;
@@ -530,6 +534,18 @@ export function demoApi(): Api {
     async slettKontraktFrist(id) {
       if (!planlegger()) throw new Error("Bare leder og prosjektleder kan endre fristene.");
       d.kontraktFrister = (d.kontraktFrister ?? []).filter((f) => f.id !== id); endret();
+    },
+    async lagreFremdrift(x) {
+      const m = meg(); if (!m || !planlegger()) throw new Error("Bare leder og prosjektleder kan anslå ferdiggraden.");
+      if (!(d.kontrakter ?? []).some((k) => k.id === x.kontrakt_id)) throw new Error("Kontrakten finnes ikke.");
+      if (!(x.prosent >= 0 && x.prosent <= 100)) throw new Error("Ferdiggraden må være mellom 0 og 100 %.");
+      d.kontraktFremdrift = [...(d.kontraktFremdrift ?? []).filter((f) => !(f.kontrakt_id === x.kontrakt_id && f.dato === x.dato)),
+        { id: nyId(), merknad: "", ...x, registrert_av: m.id }];
+      endret();
+    },
+    async slettFremdrift(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan endre ferdiggraden.");
+      d.kontraktFremdrift = (d.kontraktFremdrift ?? []).filter((f) => f.id !== id); endret();
     },
     async lagreNsSak(x) {
       const m = meg(); if (!m) throw new Error("Du har ikke tilgang til å gjøre dette.");
@@ -1246,7 +1262,7 @@ function thauglandDrakt(d: Data): Data {
   // Grossist: ingen NS-kontrakt i denne demoen
   d.prosjekter = d.prosjekter.filter((x) => x.id !== "p4");
   d.tillegg = d.tillegg.filter((x) => x.prosjekt_id !== "p4");
-  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], modulerAv: [] });
+  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], kontraktFremdrift: [], modulerAv: [] });
   const p = d.prosjekter;
   if (p[0]) Object.assign(p[0], { navn: "Rekkehus Grefsen – leveranser", adresse: "Grefsenveien 12, 0482 Oslo", estimert_timer: 40 });
   if (p[1]) Object.assign(p[1], { navn: "Enebolig Nittedal – materialpakke", adresse: "Hagan, 1480 Slattum", estimert_timer: 60 });

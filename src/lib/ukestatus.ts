@@ -6,6 +6,7 @@
 import { frister, leggTil, type Frist, type KontraktFrist, type NsKontrakt, type NsSak, type NsVarsel, type RegTillegg } from "./ns.ts";
 import { kontraktOkonomi, type OkonomiOrdre, type Signal } from "./kontraktOkonomi.ts";
 import { kravForslag, type ForslagKilde } from "./kravForslag.ts";
+import type { Fremdrift } from "./prognose.ts";
 
 export type UsProsjekt = { id: string; navn: string; aktiv: boolean; estimert_timer: number | null; visma_kalkyle_timer?: number | null };
 export type UkeProsjekt = {
@@ -38,6 +39,7 @@ export function ukestatus(x: {
   dagbok: { id: string; prosjekt_id: string; ansatt_id: string; dato: string; tekst: string; hindringer: string }[];
   avvik: { id: string; prosjekt_id: string | null; meldt_av: string; tittel: string; beskrivelse: string; opprettet: string }[];
   avvist: { kontrakt_id: string; kilde: ForslagKilde; kilde_id: string }[];
+  fremdrift?: Fremdrift[]; timepris?: number | null;
 }, idag: string): UkeProsjekt[] {
   const uke = leggTil(idag, 7);
   const ut: UkeProsjekt[] = [];
@@ -48,7 +50,7 @@ export function ukestatus(x: {
     const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag)
       .filter((f) => f.niva === "over" || f.dato <= uke)
       .sort((a, b) => a.dato.localeCompare(b.dato));
-    const o = kontraktOkonomi(k, { prosjekt: p, saker: x.saker, tillegg: x.tillegg, timer: x.timer, ordrer: x.ordrer, egetKundenr: x.egetKundenr, kalkyle: kalk(p) }, idag);
+    const o = kontraktOkonomi(k, { prosjekt: p, saker: x.saker, tillegg: x.tillegg, timer: x.timer, ordrer: x.ordrer, egetKundenr: x.egetKundenr, kalkyle: kalk(p), fremdrift: x.fremdrift, timepris: x.timepris }, idag);
     const forslag = kravForslag(k, { dagbok: x.dagbok, avvik: x.avvik, timer: x.timer, saker: x.saker, avvist: x.avvist }, idag).length;
     const passert = fs.some((f) => f.niva === "over");
     const viktig = o.signaler.some((s) => s.niva === "hoy");
