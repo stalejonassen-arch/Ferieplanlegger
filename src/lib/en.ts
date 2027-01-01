@@ -1494,7 +1494,8 @@ export const EN_TEKST: Record<string, string> = {
 "Ingen signaler: timer, fakturering og tillegg ser ut til å henge sammen.": "No signals: hours, invoicing and additions seem to match.",
 "Prosjektet har ingen kalkyle, så timene kan ikke sammenlignes. Legg inn kalkulerte timer under Oversikt.": "The project has no estimate, so hours cannot be compared. Enter estimated hours under Overview.",
 "Tallene er eks. mva. Fakturert er salgsordrene i Visma på prosjektet.": "Amounts excl. VAT. Invoiced is the sales orders in Visma on the project.",
-"Tallene er eks. mva. Fakturert er tilleggene som er merket fakturert (ingen salgsordrer fra Visma på prosjektet).": "Amounts excl. VAT. Invoiced is the additions marked as invoiced (no sales orders from Visma on the project).",
+"Tallene er eks. mva. Fakturert er beløpet som er ført på kontrakten.": "Amounts excl. VAT. Invoiced is the amount entered on the contract.",
+"Tallene er eks. mva. Fakturert beløp er ikke registrert. Legg inn fakturert til nå under Kontrakten.": "Amounts excl. VAT. The invoiced amount is not registered. Enter invoiced so far under the contract.",
 "Timene er brukt opp, også med godkjente tillegg. Sjekk om noe av arbeidet er endringer som skal varsles.": "The hours are used up, including approved additions. Check whether some of the work is changes that should be notified.",
 "Uten beløp er kravet vanskelig å følge opp i sluttoppgjøret.": "Without an amount the claim is hard to follow up in the final settlement.",
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Check whether an extension of time has been claimed for the delay.",
@@ -1556,6 +1557,12 @@ export const EN_TEKST: Record<string, string> = {
  "Et av bildene på saken kunne ikke hentes. Prøv igjen.": "One of the photos on the case could not be fetched. Try again.",
  "Varsle før arbeidet fortsetter, ellers kan kravet gå tapt.": "Give notice before the work continues, otherwise the claim may be lost.",
  "Standarden har en grense på 15 % netto for hva som kan pålegges som endringer. Sjekk kontrakten før dere tar på dere mer.": "The standard has a net limit of 15 % for what can be ordered as changes. Check the contract before taking on more.",
+ "Fakturert til nå eks. mva": "Invoiced so far excl. VAT",
+ "Dagmulkt (promille per hverdag)": "Liquidated damages (per mille per working day)",
+ "F.eks. 870 000": "E.g. 870 000",
+ "Fakturert til nå må være et tall (kroner eks. mva).": "Invoiced so far must be a number (kroner excl. VAT).",
+ "Fakturert beløp er ikke registrert, så «til gode» kan være for høyt. Legg inn fakturert til nå på kontrakten.": "The invoiced amount is not registered, so the outstanding amount may be too high. Enter the amount invoiced so far on the contract.",
+ "Den ansvarlige finnes ikke.": "The person responsible does not exist.",
 };
 export const EN_MALER: [string, string][] = [
  ["^Varsle hovedentreprenøren: (.+) \\(sak (\\d+)\\)$", "Notify the main contractor: $1 (case $2)"],

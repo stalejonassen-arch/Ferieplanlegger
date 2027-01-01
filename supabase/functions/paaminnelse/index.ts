@@ -165,7 +165,7 @@ async function ukeJobb(test: boolean): Promise<Response> {
     const sid = (saker.data ?? []).map((s) => s.id);
     const varsler = sid.length ? (await sb.from("ns_varsler").select("*").in("sak_id", sid)).data ?? [] : [];
     const liste = ukestatus({
-      kontrakter: kontrakter.map((k) => ({ ...k, varsel_dager: Number(k.varsel_dager), kontraktssum: k.kontraktssum == null ? null : Number(k.kontraktssum) })),
+      kontrakter: kontrakter.map((k) => ({ ...k, varsel_dager: Number(k.varsel_dager), kontraktssum: k.kontraktssum == null ? null : Number(k.kontraktssum), dagmulkt_promille: k.dagmulkt_promille == null ? null : Number(k.dagmulkt_promille), fakturert_hittil: k.fakturert_hittil == null ? null : Number(k.fakturert_hittil) })),
       saker: (saker.data ?? []).map((s) => ({ ...s, belop: s.belop == null ? null : Number(s.belop) })), varsler, kfrister: kfrister.data ?? [],
       prosjekter: prosjekter.data ?? [], tillegg: (tillegg.data ?? []).map((t) => ({ ...t, pris: t.pris == null ? null : Number(t.pris), timer: t.timer == null ? null : Number(t.timer) })),
       timer: timer.map((t) => ({ ...t, timer: Number(t.timer), beskrivelse: t.beskrivelse ?? "" })),

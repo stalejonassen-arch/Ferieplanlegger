@@ -24,7 +24,7 @@ export function KontraktOkonomiDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt;
     <>
     <section className="panel">
       <h2 style={{ margin: 0 }}>Økonomi og signaler</h2>
-      <p className="small muted" style={{ margin: 0 }}>Tallene er eks. mva. {o.fakturertKilde === "visma" ? "Fakturert er salgsordrene i Visma på prosjektet." : "Fakturert er tilleggene som er merket fakturert (ingen salgsordrer fra Visma på prosjektet)."}</p>
+      <p className="small muted" style={{ margin: 0 }}>Tallene er eks. mva. {o.fakturertKilde === "visma" ? "Fakturert er salgsordrene i Visma på prosjektet." : o.fakturertKilde === "manuell" ? "Fakturert er beløpet som er ført på kontrakten." : "Fakturert beløp er ikke registrert. Legg inn fakturert til nå under Kontrakten."}</p>
 
       {o.signaler.length > 0 && (
         <div className="list">

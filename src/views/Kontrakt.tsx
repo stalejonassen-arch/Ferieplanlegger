@@ -2,6 +2,7 @@
 // Kontraktskortet (standard, byggherrens representant, frister i kontrakten), fristlisten fra fristmotoren
 // og sakene på prosjektet. Appen holder orden på frister og varsler – den avgjør ingen juridiske spørsmål.
 import { useEffect, useState } from "react";
+import { harVisma } from "../lib/visma";
 import { useApp } from "../App";
 import { api } from "../lib/api";
 import { kortDato, langDato } from "../lib/ferie";
@@ -122,7 +123,7 @@ function Kontraktskort({ k, endre }: { k: NsKontrakt; endre: () => void }) {
 }
 
 function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: () => void }) {
-  const { leder, kjor } = useApp();
+  const { d, leder, kjor } = useApp();
   const [f, setF] = useState<KontraktSkjema>(() => tilSkjema(k));
   const [feil, setFeil] = useState("");
   const [slett, setSlett] = useState(false);
@@ -145,8 +146,10 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
       <div className="row">
         <label className="field"><span className="label">Kontraktssum eks. mva</span>
           <input type="text" inputMode="decimal" value={f.kontraktssum} onChange={(e) => sett("kontraktssum", e.target.value)} placeholder="F.eks. 2 450 000" /></label>
-        <label className="field"><span className="label">Dagmulkt (promille per dag)</span>
+        <label className="field"><span className="label">Dagmulkt (promille per hverdag)</span>
           <input type="text" inputMode="decimal" value={f.dagmulkt} onChange={(e) => sett("dagmulkt", e.target.value)} placeholder="F.eks. 1" /></label>
+        {(!harVisma(d) || f.fakturert) && <label className="field"><span className="label">Fakturert til nå eks. mva</span>
+          <input type="text" inputMode="decimal" value={f.fakturert} onChange={(e) => sett("fakturert", e.target.value)} placeholder="F.eks. 870 000" /></label>}
       </div>
       <div className="row">
         <label className="field"><span className="label">Sluttfrist</span>

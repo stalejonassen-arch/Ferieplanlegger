@@ -1482,7 +1482,8 @@ export const PL_TEKST: Record<string, string> = {
 "Ingen signaler: timer, fakturering og tillegg ser ut til å henge sammen.": "Brak sygnałów: godziny, fakturowanie i dodatki wydają się zgodne.",
 "Prosjektet har ingen kalkyle, så timene kan ikke sammenlignes. Legg inn kalkulerte timer under Oversikt.": "Projekt nie ma kosztorysu, więc godzin nie można porównać. Wpisz planowane godziny w Przeglądzie.",
 "Tallene er eks. mva. Fakturert er salgsordrene i Visma på prosjektet.": "Kwoty netto. Zafakturowane to zamówienia sprzedaży w Visma na projekcie.",
-"Tallene er eks. mva. Fakturert er tilleggene som er merket fakturert (ingen salgsordrer fra Visma på prosjektet).": "Kwoty netto. Zafakturowane to dodatki oznaczone jako zafakturowane (brak zamówień z Visma na projekcie).",
+"Tallene er eks. mva. Fakturert er beløpet som er ført på kontrakten.": "Kwoty netto. Zafakturowano to kwota wpisana w umowie.",
+"Tallene er eks. mva. Fakturert beløp er ikke registrert. Legg inn fakturert til nå under Kontrakten.": "Kwoty netto. Nie podano zafakturowanej kwoty. Wpisz ją w umowie.",
 "Timene er brukt opp, også med godkjente tillegg. Sjekk om noe av arbeidet er endringer som skal varsles.": "Godziny są wykorzystane, także z zatwierdzonymi dodatkami. Sprawdź, czy część prac to zmiany do zgłoszenia.",
 "Uten beløp er kravet vanskelig å følge opp i sluttoppgjøret.": "Bez kwoty trudno dochodzić roszczenia w rozliczeniu końcowym.",
 "Sjekk om det er krevd fristforlengelse for forsinkelsen.": "Sprawdź, czy zażądano przedłużenia terminu z powodu opóźnienia.",
@@ -1544,6 +1545,12 @@ export const PL_TEKST: Record<string, string> = {
  "Et av bildene på saken kunne ikke hentes. Prøv igjen.": "Nie udało się pobrać jednego ze zdjęć. Spróbuj ponownie.",
  "Varsle før arbeidet fortsetter, ellers kan kravet gå tapt.": "Zgłoś, zanim prace będą kontynuowane, inaczej roszczenie może przepaść.",
  "Standarden har en grense på 15 % netto for hva som kan pålegges som endringer. Sjekk kontrakten før dere tar på dere mer.": "Norma ma limit 15 % netto na zmiany, które można zlecić. Sprawdź umowę, zanim przyjmiecie więcej.",
+ "Fakturert til nå eks. mva": "Zafakturowano dotychczas netto",
+ "Dagmulkt (promille per hverdag)": "Kara umowna (promil za dzień roboczy)",
+ "F.eks. 870 000": "Np. 870 000",
+ "Fakturert til nå må være et tall (kroner eks. mva).": "Kwota zafakturowana musi być liczbą (korony netto).",
+ "Fakturert beløp er ikke registrert, så «til gode» kan være for høyt. Legg inn fakturert til nå på kontrakten.": "Nie podano zafakturowanej kwoty, więc należność może być zawyżona. Wpisz kwotę zafakturowaną dotychczas w umowie.",
+ "Den ansvarlige finnes ikke.": "Osoba odpowiedzialna nie istnieje.",
 };
 export const PL_MALER: [string, string][] = [
  ["^Varsle hovedentreprenøren: (.+) \\(sak (\\d+)\\)$", "Powiadom głównego wykonawcę: $1 (sprawa $2)"],

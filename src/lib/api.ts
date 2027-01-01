@@ -410,7 +410,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         sjekklister: sjekklister.error ? [] : sjekklister.data,
         sjekklisteMaler: sjMaler.error ? [] : (sjMaler.data as SjekklisteMal[]),
         befaringer: befaringer.error ? [] : (befaringer.data as import("./befaring").Befaring[]),
-        kontrakter: kontrakter.error ? [] : (kontrakter.data as any[]).map((k) => ({ ...k, kontraktssum: k.kontraktssum == null ? null : Number(k.kontraktssum), dagmulkt_promille: k.dagmulkt_promille == null ? null : Number(k.dagmulkt_promille) })),
+        kontrakter: kontrakter.error ? [] : (kontrakter.data as any[]).map((k) => ({ ...k, kontraktssum: k.kontraktssum == null ? null : Number(k.kontraktssum), dagmulkt_promille: k.dagmulkt_promille == null ? null : Number(k.dagmulkt_promille), fakturert_hittil: k.fakturert_hittil == null ? null : Number(k.fakturert_hittil) })),
         kontraktFrister: kFrister.error ? [] : (kFrister.data as import("./ns").KontraktFrist[]),
         nsSaker: nsSaker.error ? [] : (nsSaker.data as any[]).map((x) => ({ ...x, belop: x.belop == null ? null : Number(x.belop) })),
         nsVarsler: nsVarsler.error ? [] : (nsVarsler.data as import("./ns").NsVarsel[]),
