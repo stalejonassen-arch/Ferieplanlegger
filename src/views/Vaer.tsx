@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { hentVaer, STED, vaerTekst, vindNavn, vindRetning, type VaerTime } from "../lib/vaer";
+import { hentVaer, resten, STED, vaerTekst, vaerVarsel, vindNavn, vindRetning, type VaerTime } from "../lib/vaer";
 
 const kl = (iso: string) => new Date(iso).toLocaleTimeString("nb-NO", { hour: "2-digit" });
 const grader = (t: number) => `${Math.round(t)}°`;
@@ -23,13 +23,11 @@ function stemning(symbol: string): string {
   return "sky";
 }
 
-/** Dagens vær for Haramsøy øverst på startsiden: nå, resten av dagen time for time, og varsel ved kuling/mye nedbør */
-export function Vaer() {
+const framover = (timer: VaerTime[] | null) => (timer ?? []).filter((t) => new Date(t.tid).getTime() + 3600e3 > Date.now());
+
+function useVaer() {
   const [timer, setTimer] = useState<VaerTime[] | null>(null);
   const [feil, setFeil] = useState(false);
-  const [skjult, setSkjult] = useState(() => { try { return localStorage.getItem("vaer-skjult") === "1"; } catch { return false; } });
-  const settSkjult = (v: boolean) => { setSkjult(v); try { localStorage.setItem("vaer-skjult", v ? "1" : "0"); } catch { /* privat modus */ } };
-
   useEffect(() => {
     let aktiv = true;
     const last = () => hentVaer().then((v) => { if (aktiv) { setTimer(v.timer); setFeil(false); } }).catch(() => { if (aktiv) setFeil(true); });
@@ -39,8 +37,27 @@ export function Vaer() {
     document.addEventListener("visibilitychange", synlig);
     return () => { aktiv = false; clearInterval(id); document.removeEventListener("visibilitychange", synlig); };
   }, []);
+  return { timer, feil };
+}
 
-  const kommende = (timer ?? []).filter((t) => new Date(t.tid).getTime() + 3600e3 > Date.now());
+/** Hvert varsel er én hel tekst, så det kan oversettes */
+const Varsler = ({ varsel }: { varsel: string[] }) => <><span aria-hidden="true">⚠️ </span>{varsel.map((v) => <span key={v}>{`${v}. `}</span>)}</>;
+
+/** Bare farevarselet (vind, nedbør, is) – står rett under stemplingen på mobil, der værkortet ligger nederst */
+export function VaerVarsel() {
+  const { timer } = useVaer();
+  const varsel = vaerVarsel(resten(framover(timer)));
+  return varsel.length ? <div className="vaer-varsel alene" role="status"><Varsler varsel={varsel} /></div> : null;
+}
+
+/** Dagens vær for Haramsøy på startsiden: nå, resten av dagen time for time, og varsel ved kuling/mye nedbør */
+export function Vaer() {
+  const { timer, feil } = useVaer();
+  const [skjult, setSkjult] = useState(() => { try { return localStorage.getItem("vaer-skjult") === "1"; } catch { return false; } });
+  const settSkjult = (v: boolean) => { setSkjult(v); try { localStorage.setItem("vaer-skjult", v ? "1" : "0"); } catch { /* privat modus */ } };
+
+
+  const kommende = framover(timer);
   const denne = kommende[0];
 
   if (skjult) {
@@ -57,19 +74,11 @@ export function Vaer() {
   if (feil && !timer) return null;
   if (!timer || !denne) return <section className="vaer vaer-sky laster" aria-label="Værmelding"><span>Henter været på {STED.navn} …</span></section>;
 
-  // Resten av dagen til kl. 22, minst 8 timer fremover
-  const slutt = new Date(); slutt.setHours(22, 0, 0, 0);
-  const dag = kommende.filter((t, i) => i < 8 || new Date(t.tid).getTime() <= slutt.getTime()).slice(0, 16);
-  const maksVind = Math.max(...dag.map((t) => t.vind));
-  const maksKast = Math.max(...dag.map((t) => t.kast ?? 0));
+  const dag = resten(kommende);
   const nedbor = dag.reduce((a, t) => a + t.nedbor, 0);
   const temps = dag.map((t) => t.temp);
   const maksTime = Math.max(1.5, ...dag.map((t) => t.nedbor));
-  const varsel = [
-    maksVind >= 13.9 ? `${vindNavn(maksVind)} i dag (opptil ${ms(maksVind)}) – sikre stillas, plater og løse materialer` : maksKast >= 20 ? `Vindkast opptil ${ms(maksKast)} i dag – sikre løse materialer` : "",
-    nedbor >= 10 ? `Mye nedbør i dag (${Math.round(nedbor)} mm) – dekk til materialer` : "",
-    Math.min(...temps) <= 0 && Math.max(...temps) > -5 ? "Kuldegrader – fare for is og glatte tak" : "",
-  ].filter(Boolean);
+  const varsel = vaerVarsel(dag);
 
   return (
     <section className={`vaer vaer-${stemning(denne.symbol)}`} aria-label={`Værmelding for ${STED.navn}`}>
@@ -93,7 +102,7 @@ export function Vaer() {
         <span className="vaer-fakta-ting">💧 {nedbor >= 0.1 ? `${mm(nedbor)} mm i dag` : "Opphold i dag"}</span>
       </div>
 
-      {varsel.length > 0 && <div className="vaer-varsel">⚠️ {varsel.join(". ")}.</div>}
+      {varsel.length > 0 && <div className="vaer-varsel"><Varsler varsel={varsel} /></div>}
 
       <div className="vaer-timer" role="list" aria-label="Time for time">
         {dag.map((t, i) => (

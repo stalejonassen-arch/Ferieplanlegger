@@ -14,11 +14,18 @@ import { TilleggValg, tilleggFor } from "./TilleggValg";
 import { ReklamasjonValg } from "./Reklamasjon";
 import { ServiceValg } from "./Service";
 import { bruker } from "../lib/moduler";
+import { useSmal } from "../lib/useSmal";
 
 const DAG = ["Søndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag"];
 
-/** etter: kort som vises rett under stemplingen (serviceoppdrag, kontroller, tilbud, vær, kampanje) */
-export function Timer({ etter }: { etter?: React.ReactNode } = {}) {
+/**
+ * Startsiden. På PC: ukesjekk, stempling, oppgaver, info, oversikter.
+ * På mobil: stempling først, så det som haster, så egen uke – vær, kampanje og oversikter til slutt.
+ * varsel: farevarsel for været (bare mobil, på PC står det i værkortet).
+ * oppgaver: serviceoppdrag, kontroller og tilbud. info: vær og kampanje.
+ */
+export function Timer({ ukesjekk, varsel, oppgaver, info }: { ukesjekk?: React.ReactNode; varsel?: React.ReactNode; oppgaver?: React.ReactNode; info?: React.ReactNode } = {}) {
+  const smal = useSmal();
   const { d, meg, leder, idag, kjor, kjorKo } = useApp();
   const [hvemId, setHvemId] = useState(meg.id);
   const [uke, setUke] = useState(() => mandag(idag));
@@ -83,37 +90,47 @@ export function Timer({ etter }: { etter?: React.ReactNode } = {}) {
   const rediger = (t: Time) => setF({ id: t.id, dato: t.dato, prosjekt_id: t.prosjekt_id ?? "", fra: hhmm(t.fra), til: hhmm(t.til), lunsj: t.lunsj_min > 0, km: t.km ? String(t.km) : "", reisetid: t.reisetid ? String(t.reisetid) : "", beskrivelse: t.beskrivelse, fakturerbar: t.fakturerbar !== false, reklamasjon_id: t.reklamasjon_id ?? "", tillegg_id: t.tillegg_id ?? "", service_id: t.service_id ?? "" });
   const kanEndre = (t: Time) => leder || t.status !== "godkjent";
 
-  return (
-    <>
-      {leder && (
+  const velgAnsatt = <>{leder && (
         <div className="row">
           <label className="label" htmlFor="timer-for">Viser for</label>
           <select id="timer-for" value={hvemId} onChange={(e) => { setHvemId(e.target.value); setF(tom(d.ansatte.find((a) => a.id === e.target.value) ?? meg)); }}>
             {sorterAnsatte(d).filter((a) => a.aktiv).map((a) => <option key={a.id} value={a.id}>{a.id === meg.id ? `${a.navn} (meg)` : a.navn}</option>)}
           </select>
         </div>
-      )}
-      {meSelv && <Stempling />}
-      {meSelv && !d.stempling.some((x) => x.ansatt_id === meg.id) && (
+      )}</>;
+  const sykLenke = <>{meSelv && !d.stempling.some((x) => x.ansatt_id === meg.id) && (
         <div className="small" style={{ textAlign: "right" }}><a href="#syk">Syk i dag? Meld egenmelding</a></div>
-      )}
-      {etter}
-      {leder && meSelv && <InneNaa />}
-      {leder && meSelv && <TimerOversikt onVelg={(id, fra) => {
+      )}</>;
+  const oversikt = <>{leder && meSelv && <TimerOversikt onVelg={(id, fra) => {
         const a = d.ansatte.find((x) => x.id === id);
         setHvemId(id); setUke(mandag(fra)); if (a) setF({ ...tom(a), dato: fra <= idag ? fra : idag }); setValgtDag(fra);
         // Hopp til timene (ukeoversikten) for den ansatte
         requestAnimationFrame(() => document.getElementById("timer-uke")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-      }} />}
-      {leder && !meSelv && (
+      }} />}</>;
+  const andresTimer = <>{leder && !meSelv && (
         <div className="banner"><span>Viser timene til <b>{hvem.navn}</b>. Hele uka eller måneden med overstyring finner du i <a href="#lonn">Lønn → Timeliste</a>.</span>
           <button className="btn sm" onClick={() => { setHvemId(meg.id); setF(tom(meg)); window.scrollTo({ top: 0, behavior: "smooth" }); }}>‹ Tilbake til oversikten</button></div>
-      )}
-      {mangler.length > 0 && (
+      )}</>;
+  const manglerTimer = <>{mangler.length > 0 && (
         <div className="banner"><span><b>Mangler timer</b> {meSelv ? "" : `for ${hvem.navn} `}denne uka: {mangler.map((x) => DAG[new Date(x + "T00:00:00Z").getUTCDay()].toLowerCase() + " " + kortDato(x)).join(", ").replace(/\.$/, "")}.</span>
           <button className="btn sm" onClick={() => { setManuell(true); sett({ dato: mangler[0] }); }}>Før for {kortDato(mangler[0])}</button></div>
-      )}
-      <div className="grid2">
+      )}</>;
+
+  return (
+    <>
+      {!smal && ukesjekk}
+      {!smal && velgAnsatt}
+      {meSelv && <Stempling />}
+      {sykLenke}
+      {smal && meSelv && <>{varsel}{manglerTimer}{ukesjekk}</>}
+      {(!smal || meSelv) && oppgaver}
+      {!smal && info}
+      {leder && meSelv && <InneNaa />}
+      {!smal && oversikt}
+      {smal && velgAnsatt}
+      {andresTimer}
+      {(!smal || !meSelv) && manglerTimer}
+      <div className={`grid2 timer-grid${visSkjema ? " med-skjema" : ""}`}>
         {!visSkjema ? (
           <section className="panel">
             <h2 style={{ margin: 0 }}>Glemt å logge inn?</h2>
@@ -231,8 +248,10 @@ export function Timer({ etter }: { etter?: React.ReactNode } = {}) {
           )}
         </section>
       </div>
+      {smal && oversikt}
       <Dagslogg dato={valgtDag} setDato={setValgtDag} ansattId={hvem.id} />
       {!leder && <Fordeling />}
+      {smal && meSelv && info}
     </>
   );
 }
