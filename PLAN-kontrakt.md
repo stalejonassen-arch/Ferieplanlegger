@@ -47,7 +47,7 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [ ] 23. Lenke til byggherren for å lese, kvittere og svare på varsler (kolonnen `token` finnes, men er ikke i bruk), og e-postsending fra appen.
 - [x] 24. Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
 - [x] 25. Porteføljevisning i kroner på tvers av prosjekter (innenfor bedriften). «På tvers av selskaper» venter på svar fra Ståle, se spørsmål.
-- [ ] 26. Varsler fra våre underentreprenører, og frister for å svare dem.
+- [ ] 26. (I ARBEID i Ståles chat, 2. jan. kl. 19.00 – ta et annet steg) Varsler fra våre underentreprenører, og frister for å svare dem.
 - [x] 27. «Byggherren» → «hovedentreprenøren» i resten av skjermtekstene for NS 8415–8417 (gjort i frister, kontraktskort og brev).
 - [x] 28. Endringsregisteret til Excel: «Last ned (Excel)» med saker, tillegg, hvem som godkjente og summer, til byggemøter og byggherren.
 
