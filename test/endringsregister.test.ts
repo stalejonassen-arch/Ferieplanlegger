@@ -91,3 +91,25 @@ describe("Endringsregisteret i demoen", () => {
     await api.lagreTillegg({ id, prosjekt_id: "p1", tittel: "Ekstra stikkontakt", status: "signert", signert_navn: "Hansen", signatur: "data:image/png;base64," + "x".repeat(120) });
   });
 });
+
+describe("Endringsregisteret som Excel-fil", () => {
+  it("har én linje per sak, tilleggene under, tillegg uten sak og summen til slutt", async () => {
+    const { endringsregisterCsv } = await import("../src/lib/ns");
+    const saker = [sak({ id: "a", nr: 1, tittel: "Ekstra lekting; nordvegg", belop: 50000, dager: 3 })];
+    const tillegg = [
+      tl({ id: "1", sak_id: "a", tittel: "Lekting", pris: 24500.5, status: "signert", signert_navn: "Eva Lie", signert_tid: "2026-11-03T09:00:00Z", bh_ref: "EO nr. 1" }),
+      tl({ id: "2", tittel: "Uten sak", pris: 3000 }),
+      tl({ id: "3", tittel: "Avvist", pris: 1, status: "avvist" }),
+    ];
+    const reg = endringsregister({ id: "k", prosjekt_id: "p" }, saker, tillegg);
+    const csv = endringsregisterCsv(reg, "Blomstergata 3", "2027-01-02");
+    expect(csv.startsWith("\uFEFFEndringsregister – Blomstergata 3")).toBe(true);
+    const linjer = csv.trim().split("\r\n");
+    expect(linjer).toContain('1;Endringsordre;"Ekstra lekting; nordvegg";Krav sendt;50000;3;;;;;;');
+    expect(linjer).toContain("1;;;;;;Lekting;24500,5;Godkjent av byggherren;Eva Lie;2026-11-03;EO nr. 1");
+    expect(linjer).toContain(";;;;;;Uten sak;3000;Venter på godkjenning;;;");
+    expect(csv).not.toContain("Avvist;1;");
+    expect(linjer).toContain("Sum godkjent;24500,5");
+    expect(linjer).toContain("Fristforlengelse krevd (dager);3");
+  });
+});

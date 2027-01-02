@@ -5,7 +5,7 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 
 ## Regler for hver kjøring
 
-- Jobb bare på grenen `kontrakt-pilot`. Aldri flett inn i `main`, aldri deploy.
+- Jobb bare på grenen `kontrakt-plattform` (salgsversjonen; Ståle valgte 2. jan. 2027 å fortsette der vi har kommet lengst). Aldri flett inn i `plattform` eller `main`, aldri deploy. `kontrakt-pilot` (N L-versjonen) får ingen nye steg.
 - Ingen migreringer mot den ekte Supabase-databasen, ingen e-post eller push til ekte mottakere.
 - Før hver commit: `npx tsc -b` og `npx vitest run` skal være grønne (unntatt den kjente `svenn.test.ts`-feilen som mangler testfil).
 - Ta ett steg (eller en naturlig del av et steg) per kjøring. Kryss av, og skriv kort i loggen nederst.
@@ -49,6 +49,9 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [ ] 25. Porteføljevisning i kroner på tvers av prosjekter og selskaper.
 - [ ] 26. Varsler fra våre underentreprenører, og frister for å svare dem.
 - [ ] 27. «Byggherren» → «hovedentreprenøren» i resten av skjermtekstene for NS 8415–8417 (gjort i frister, kontraktskort og brev).
+- [x] 28. Endringsregisteret til Excel: «Last ned (Excel)» med saker, tillegg, hvem som godkjente og summer, til byggemøter og byggherren.
+
+Ståle 2. jan. 2027: arbeidet skal gå hele tiden. Kjøringen går tre ganger om dagen. Når alle stegene er krysset av, legger kjøringen selv til nye små og konkrete steg her (innenfor reglene over) og fortsetter. Valg som er Ståles går fortsatt under «Spørsmål til Ståle».
 
 Til advokaten, i tillegg til malene: 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse.
 
@@ -79,6 +82,7 @@ Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler f
 - 2026-12-22: Gjennomgang av design og kode. Flettet main (språkene lastes ved behov). Kontrakt-fanen er delt i «Følg opp», «Økonomi» og «Kontrakten»; snekkeren får «Meld hendelse» øverst. Rettet: fristen for sluttoppstilling forsvant når et forbehold var sendt på en hvilken som helst sak (nå egen dato `kontrakter.sluttoppstilling_sendt` i 0087 og knappen «Marker som sendt»); godkjente tillegg på lukkede og avviste saker falt ut av sluttsummen; ukestatus-push manglet nøkler og ville aldri kommet fram, og en feilet e-post ble logget som sendt; test-kall krever driftsnøkkel (`x-bygglogg-noekkel`), ellers var kontraktstallene åpne; «Kan gi krav?» hopper over «ingen venting» o.l., leser også polsk, og virker på eldre iPhoner; intern merknad og gjentatt tekst gikk ut i varselbrevet.
 - 2027-01-01: Steg 17–19 ferdig. `src/lib/prognose.ts`, `src/views/Prognose.tsx`, ny tabell `kontrakt_fremdrift` (bare leder og prosjektleder), `src/lib/sakdok.ts`, `sakdokPdf.ts`, `src/views/SakTimer.tsx`, saksvalg i timeskjemaet og `timer_sak_vakt` i 0087 (ikke kjørt). Rettet: etter et avslag ble det stille på saken, endringsordrer ga ingen frist for kravet, dagmulkten ble regnet per kalenderdag uten mva og uten tak, og «Vårt svar» sto som «Svar fra byggherren» i sluttoppstillingen. Reglene er kontrollert mot CMS Kluge (sluttoppgjør, forsinkelse og dagmulkt). Tester i `test/prognose.test.ts`, `sakdok.test.ts`, `ns.test.ts`, `kontraktOkonomi.test.ts` og `database.test.ts`. Skjermbilder `pc-14-prognose.jpg` og `pc-15-sak-dokumentasjon.jpg`, eksempel `eksempel-saksdokumentasjon.pdf`.
 - 2027-01-01 (kveld): Steg 20. Kontrakt er flyttet til `kontrakt-plattform`, sammen med raskere oppstart og mobilendringene fra desember. Nytt i begge versjoner: «Fakturert til nå» kan føres for hånd når salgsordrene ikke kommer fra Visma (uten det ble «til gode» i sluttoppstillingen for høyt), og ansvarlig, avvik og dagbok må høre til samme bedrift. Rettet i salgsversjonen: bare bedrift 1 kunne opprette prosjekter og kunder i appen (0086).
+- 2027-01-02: Steg 28. «Last ned (Excel)» på endringsregisteret (`endringsregisterCsv` i `ns.ts`): én linje per sak (type, status, krevd, dager), tilleggene under (pris, status, hvem som godkjente, dato og hvor godkjenningen står), tillegg uten sak og summene til slutt. Test i `test/endringsregister.test.ts`. Laget på `kontrakt-pilot` og tatt inn i `kontrakt-plattform`. Videre arbeid skjer på `kontrakt-plattform`, og den planlagte kjøringen går dit tre ganger om dagen.
 
 ## Før salgsversjonen kan tas i bruk med Kontrakt
 

@@ -496,6 +496,33 @@ export function endringsregister<T extends RegTillegg>(k: Pick<NsKontrakt, "id" 
   return { rader, ukoblet, sum };
 }
 
+const csvCelle = (v: string | number) => { const s = String(v); return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvTall = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
+const csvDato = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
+
+/** Endringsregisteret som Excel-fil (semikolon og BOM, som de andre nedlastingene i appen): én linje per sak,
+ *  og én linje per tillegg under saken. Tillegg uten sak og summen kommer til slutt. Beløp eks. mva. */
+export function endringsregisterCsv<T extends RegTillegg>(reg: Endringsregister<T>, prosjekt: string, idag: string): string {
+  const rader: (string | number)[][] = [
+    [`Endringsregister – ${prosjekt}`], [`Per ${idag}. Beløp eks. mva.`], [],
+    ["Sak", "Type", "Tittel", "Status", "Krevd", "Dager", "Tillegg", "Pris", "Tilleggsstatus", "Godkjent av", "Godkjent dato", "Hvor godkjenningen står"],
+  ];
+  const tilleggLinje = (nr: string, t: T): (string | number)[] => [
+    nr, "", "", "", "", "", t.tittel, csvTall(t.pris), NS_TILLEGG_STATUS[t.status],
+    t.signert_tid ? t.signert_navn : "", csvDato(t.signert_tid), t.bh_ref ?? "",
+  ];
+  for (const r of reg.rader) {
+    const s = r.sak;
+    rader.push([s.nr, SAKTYPER[s.type].navn, s.tittel, SAK_STATUS[s.status], csvTall(r.krav), csvTall(s.dager), "", "", "", "", "", ""]);
+    for (const t of r.tillegg) rader.push(tilleggLinje(String(s.nr), t));
+  }
+  const ukoblet = reg.ukoblet.filter((t) => t.status !== "avvist");
+  if (ukoblet.length) { rader.push([], ["Tillegg uten sak"]); for (const t of ukoblet) rader.push(tilleggLinje("", t)); }
+  rader.push([], ["Sum krevd", csvTall(reg.sum.krav)], ["Sum godkjent", csvTall(reg.sum.godkjent)], ["Sum fakturert", csvTall(reg.sum.fakturert)],
+    ["Venter på godkjenning", csvTall(reg.sum.venter)], ["Fristforlengelse krevd (dager)", csvTall(reg.sum.dager)]);
+  return "\uFEFF" + rader.map((r) => r.map(csvCelle).join(";")).join("\r\n") + "\r\n";
+}
+
 /** Teksten på tillegget på et NS-prosjekt (godkjennes av byggherrens representant, ikke kunden) */
 export const NS_TILLEGG_STATUS: Record<RegTillegg["status"], string> = {
   utkast: "Venter på godkjenning", signert: "Godkjent av byggherren", avvist: "Avvist", fakturert: "Fakturert",
