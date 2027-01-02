@@ -12,6 +12,7 @@ import {
   INN_TYPER, NIVA_CHIP, STANDARDER, NIVA_TEKST, SAKTYPER, SAK_CHIP, SAK_STATUS, UT_TYPER, VARSELTYPER,
   brevDato, brevFilnavn, brevOverskrift, epostHolder, frister, fraSakSkjema, historikk, markerSendt, punkt, tidFraDato, tilSakSkjema, varselUtkast,
   type NsKontrakt, type NsSak, type NsVarsel, type SakSkjema, type SakStatus, type UtkastGrunnlag, type VarselType,
+  mot,
 } from "../lib/ns";
 import { logoSomPng } from "../lib/drakt";
 import { firma, orgnrVis } from "../lib/profil";
@@ -42,7 +43,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
   const varsler = (d.nsVarsler ?? []).filter((v) => v.sak_id === s.id);
   const pkt = punkt(k.standard, s.type);
   const fristene = frister({ ...k, sluttoppstilling_sendt: idag }, [s], varsler, [], idag);
-  const hist = historikk(s, varsler, navn);
+  const hist = historikk(s, varsler, navn).map((h) => ({ ...h, hva: mot(h.hva, k.standard) }));
   const bilder = d.bilder.filter((b) => b.sak_id === s.id);
   return (
     <>
@@ -53,7 +54,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
           <span className={`chip ${SAK_CHIP[s.status]}`}>{SAK_STATUS[s.status]}</span>
         </div>
         <div className="small" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span>{SAKTYPER[s.type].navn}{pkt ? ` · gjelder NS ${k.standard} ${pkt}` : ` · punkt i NS ${k.standard} er ikke kontrollert ennå`}</span>
+          <span>{mot(SAKTYPER[s.type].navn, k.standard)}{pkt ? ` · gjelder NS ${k.standard} ${pkt}` : ` · punkt i NS ${k.standard} er ikke kontrollert ennå`}</span>
           <span>Oppdaget {langDato(lokalDato(s.oppdaget))}{navn(s.meldt_av) ? ` · meldt av ${navn(s.meldt_av)}` : ""} · ansvarlig {navn(s.ansvarlig_id) || "ikke valgt"}</span>
           {((s.belop != null && planlegger) || s.dager != null) && (
             <span>{[s.belop != null && planlegger ? `${kr(s.belop)} eks. mva` : "", s.dager != null ? `${s.dager} dager fristforlengelse` : ""].filter(Boolean).join(" · ")}</span>
@@ -152,14 +153,14 @@ function Varsler({ k, s, varsler }: { k: NsKontrakt; s: NsSak; varsler: NsVarsel
         {!ny && (
           <div className="row" style={{ gap: 6 }}>
             <button type="button" className="btn primary sm" onClick={() => setNy("ut")}>Nytt varsel</button>
-            <button type="button" className="btn sm" onClick={() => setNy("inn")}>Registrer fra byggherren</button>
+            <button type="button" className="btn sm" onClick={() => setNy("inn")}>{mot("Registrer fra byggherren", k.standard)}</button>
           </div>
         )}
       </div>
       {!epostHolder(k.standard, k.epost_skriftlig) && <p className="small muted" style={{ margin: 0 }}>Det er ikke registrert at e-post gjelder som skriftlig på dette prosjektet. Send varselet slik kontrakten krever, og marker det som sendt her.</p>}
-      {k.bh_skjema && <p className="small muted" style={{ margin: 0 }}>Byggherren krever egne skjema for varsler.</p>}
+      {k.bh_skjema && <p className="small muted" style={{ margin: 0 }}>{mot("Byggherren krever egne skjema for varsler.", k.standard)}</p>}
       {ny === "ut" && <NyttUt k={k} s={s} lukk={() => setNy(null)} />}
-      {ny === "inn" && <NyttInn s={s} idag={idag} lukk={() => setNy(null)} />}
+      {ny === "inn" && <NyttInn k={k} s={s} idag={idag} lukk={() => setNy(null)} />}
       {liste.length ? (
         <div className="list">
           {liste.map((v) => <VarselRad key={v.id} k={k} s={s} v={v} slett={() => kjor(() => api.slettNsVarsel(v.id), "Utkastet er slettet")} />)}
@@ -188,9 +189,9 @@ function NyttUt({ k, s, lukk }: { k: NsKontrakt; s: NsSak; lukk: () => void }) {
         </select></label>
       <label className="field"><span className="label">Tekst</span>
         <textarea rows={10} value={tekst} onChange={(e) => setTekst(e.target.value)} /></label>
-      <p className="small muted" style={{ margin: 0 }}>{type === "krav"
+      <p className="small muted" style={{ margin: 0 }}>{mot(type === "krav"
         ? "Teksten er fylt ut fra saken. Les den, rett det som trengs (beløp og dager), og lagre som utkast. Last ned PDF eller kopier teksten, send til byggherren, og marker det som sendt her etterpå."
-        : "Teksten er fylt ut fra saken. Les den, rett det som trengs, og lagre som utkast. Last ned PDF eller kopier teksten, send til byggherren, og marker det som sendt her etterpå."}</p>
+        : "Teksten er fylt ut fra saken. Les den, rett det som trengs, og lagre som utkast. Last ned PDF eller kopier teksten, send til byggherren, og marker det som sendt her etterpå.", k.standard)}</p>
       <div className="row">
         <button className="btn primary sm" disabled={!tekst.trim()}>Lagre utkast</button>
         <button type="button" className="btn sm" onClick={lukk}>Avbryt</button>
@@ -199,7 +200,7 @@ function NyttUt({ k, s, lukk }: { k: NsKontrakt; s: NsSak; lukk: () => void }) {
   );
 }
 
-function NyttInn({ s, idag, lukk }: { s: NsSak; idag: string; lukk: () => void }) {
+function NyttInn({ k, s, idag, lukk }: { k: NsKontrakt; s: NsSak; idag: string; lukk: () => void }) {
   const { kjor } = useApp();
   const [type, setType] = useState<VarselType>("svar");
   const [tekst, setTekst] = useState("");
@@ -212,7 +213,7 @@ function NyttInn({ s, idag, lukk }: { s: NsSak; idag: string; lukk: () => void }
   return (
     <form onSubmit={lagre} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div className="row">
-        <label className="field"><span className="label">Hva har byggherren sendt?</span>
+        <label className="field"><span className="label">{mot("Hva har byggherren sendt?", k.standard)}</span>
           <select value={type} onChange={(e) => setType(e.target.value as VarselType)}>
             {INN_TYPER.map((t) => <option key={t} value={t}>{t === "varsel" ? "Endringsordre eller pålegg" : VARSELTYPER[t]}</option>)}
           </select></label>
@@ -239,7 +240,7 @@ function VarselRad({ k, s, v, slett }: { k: NsKontrakt; s: NsSak; v: NsVarsel; s
   const [svar, setSvar] = useState(v.svar);
   const [feil, setFeil] = useState("");
   const utkast = !v.sendt;
-  const tittel = v.retning === "ut" ? `${VARSELTYPER[v.type]} til byggherren` : `${v.type === "varsel" ? "Endringsordre eller pålegg" : VARSELTYPER[v.type]} fra byggherren`;
+  const tittel = mot(v.retning === "ut" ? `${VARSELTYPER[v.type]} til byggherren` : `${v.type === "varsel" ? "Endringsordre eller pålegg" : VARSELTYPER[v.type]} fra byggherren`, k.standard);
   const status = v.retning === "inn" ? `Mottatt ${kortDato(lokalDato(v.sendt ?? v.opprettet))}`
     : utkast ? "Utkast – ikke sendt" : `Sendt ${kortDato(lokalDato(v.sendt!))}${v.sendt_til ? ` til ${v.sendt_til}` : ""}${v.lest ? " · lest" : ""}`;
 
@@ -324,7 +325,7 @@ function VarselRad({ k, s, v, slett }: { k: NsKontrakt; s: NsSak; v: NsVarsel; s
       {v.svar_tid && <p className="small full" style={{ margin: 0, whiteSpace: "pre-wrap" }}><b>{v.retning === "ut" ? "Svar" : "Vårt svar"} {kortDato(lokalDato(v.svar_tid))}:</b> {v.svar}</p>}
       {modus === "svar" && (
         <div className="full" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <textarea rows={3} value={svar} onChange={(e) => setSvar(e.target.value)} placeholder={v.retning === "ut" ? "Hva svarte byggherren? F.eks. «Godkjent på byggemøte 19. nov.»" : "Hva svarte vi?"} />
+          <textarea rows={3} value={svar} onChange={(e) => setSvar(e.target.value)} placeholder={v.retning === "ut" ? mot("Hva svarte byggherren? F.eks. «Godkjent på byggemøte 19. nov.»", k.standard) : "Hva svarte vi?"} />
           <div className="row">
             <button className="btn primary sm" onClick={lagreSvar} disabled={!svar.trim()}>Lagre svaret</button>
             <button className="btn sm" onClick={() => setModus("")}>Avbryt</button>

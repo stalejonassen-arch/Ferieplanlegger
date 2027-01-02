@@ -13,6 +13,7 @@ import { lastNedCsv } from "../lib/lonn";
 import {
   NS_TILLEGG_STATUS, SAK_CHIP, SAK_STATUS, bhGodkjenning, endringsregister, endringsregisterCsv,
   type NsKontrakt, type RegisterRad,
+  mot,
 } from "../lib/ns";
 import { usePlanlegger } from "./Plan";
 
@@ -28,7 +29,7 @@ export function Endringsregister({ k, apne }: { k: NsKontrakt; apne: (sakId: str
   const lastNed = () => {
     const navn = prosjekt?.navn ?? "prosjekt";
     const fil = `endringsregister-${(prosjekt?.visma_nr ?? navn).toString().replace(/[^\wæøåÆØÅ-]+/g, "-")}.csv`;
-    lastNedCsv(endringsregisterCsv({ ...reg, rader }, navn, lokalDato(new Date().toISOString())), fil);
+    lastNedCsv(endringsregisterCsv({ ...reg, rader }, navn, lokalDato(new Date().toISOString()), k.standard), fil);
   };
   return (
     <section className="panel">
@@ -36,7 +37,7 @@ export function Endringsregister({ k, apne }: { k: NsKontrakt; apne: (sakId: str
         <h2 style={{ margin: 0 }}>Endringsregister</h2>
         {(rader.length > 0 || reg.ukoblet.length > 0) && <button className="btn sm" onClick={lastNed}>Last ned (Excel)</button>}
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Endringer og krav på kontrakten, med tilleggene som hører til. På NS-prosjekter godkjennes tillegget av byggherrens representant, ikke av kunden på skjermen.</p>
+      <p className="small muted" style={{ margin: 0 }}>{mot("Endringer og krav på kontrakten, med tilleggene som hører til. På NS-prosjekter godkjennes tillegget av byggherrens representant, ikke av kunden på skjermen.", k.standard)}</p>
       <div className="legend" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         <div><span className="label">Krevd</span><span className="v">{kr(reg.sum.krav)}</span><span className="small muted">eks. mva</span></div>
         <div><span className="label">Godkjent</span><span className="v">{kr(reg.sum.godkjent)}</span><span className="small muted">eks. mva</span></div>
@@ -58,7 +59,7 @@ export function Endringsregister({ k, apne }: { k: NsKontrakt; apne: (sakId: str
               <div key={t.id} className={`item ${tilleggKlasse[t.status]}`}>
                 <div style={{ minWidth: 0 }}>
                   <div className="t">{t.tittel}</div>
-                  <div className="s"><Deler deler={[t.pris != null ? `${kr(t.pris)} eks. mva` : "", NS_TILLEGG_STATUS[t.status]]} /></div>
+                  <div className="s"><Deler deler={[t.pris != null ? `${kr(t.pris)} eks. mva` : "", mot(NS_TILLEGG_STATUS[t.status], k.standard)]} /></div>
                 </div>
                 <div className="acts"><KobleSak t={t} k={k} /></div>
               </div>
@@ -103,8 +104,8 @@ export function TilleggLinje({ t, k }: { t: Tillegg; k: NsKontrakt }) {
         <Godkjent t={t} />
       </div>
       <div className="acts">
-        <span className={`chip ${tilleggKlasse[t.status]}`}>{NS_TILLEGG_STATUS[t.status]}</span>
-        {planlegger && t.status === "utkast" && !godkjenn && <button className="btn sm ok" onClick={() => setGodkjenn(true)}>Godkjent av byggherren</button>}
+        <span className={`chip ${tilleggKlasse[t.status]}`}>{mot(NS_TILLEGG_STATUS[t.status], k.standard)}</span>
+        {planlegger && t.status === "utkast" && !godkjenn && <button className="btn sm ok" onClick={() => setGodkjenn(true)}>{mot("Godkjent av byggherren", k.standard)}</button>}
       </div>
       {godkjenn && <div className="full"><GodkjennBh t={t} k={k} lukk={() => setGodkjenn(false)} /></div>}
     </div>
@@ -132,14 +133,14 @@ export function GodkjennBh({ t, k, lukk }: { t: Tillegg; k: NsKontrakt; lukk: ()
   const [feil, setFeil] = useState("");
   const lagre = async () => {
     const r = bhGodkjenning({ navn, ref });
-    if ("feil" in r) { setFeil(r.feil); return; }
+    if ("feil" in r) { setFeil(mot(r.feil, k.standard)); return; }
     setFeil("");
     if (await kjor(() => api.lagreTillegg({ id: t.id, prosjekt_id: t.prosjekt_id, tittel: t.tittel, status: "signert", ...r.ok }).then(() => {}), "Godkjenningen er registrert")) lukk();
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div className="row">
-        <label className="field"><span className="label">Godkjent av (byggherrens representant)</span>
+        <label className="field"><span className="label">{mot("Godkjent av (byggherrens representant)", k.standard)}</span>
           <input type="text" value={navn} onChange={(e) => setNavn(e.target.value)} /></label>
         <label className="field"><span className="label">Hvor står godkjenningen?</span>
           <input type="text" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="F.eks. Endringsordre nr. 2, eller Byggemøte 19. nov., referat pkt. 4" /></label>

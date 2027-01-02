@@ -1,7 +1,7 @@
 // ByggLogg Kontrakt: saksdokumentasjonen som PDF i rapportdrakten. Interne mangler tas aldri med i PDF-en.
 import type { Drakt } from "./drakt";
 import { DEMPET, Flyt, rammer, startRapport, tegnForside, type Fonter, type Logo } from "./pdfStil";
-import { SAKTYPER, SAK_STATUS, VARSELTYPER, punkt, type NsSak, type Standard } from "./ns";
+import { SAKTYPER, SAK_STATUS, VARSELTYPER, mot, punkt, type NsSak, type Standard } from "./ns";
 import type { Sakdok } from "./sakdok";
 
 export interface SakdokData {
@@ -27,7 +27,7 @@ export async function lagSakdok(d: SakdokData, fonter?: Partial<Fonter>): Promis
       { ikon: "kalender", tall: s.dager != null ? String(s.dager) : "–", tekst: "dager fristforlengelse" },
       { ikon: "klokke", tall: t2(dok.sumTimer), tekst: "timer ført på saken" },
     ],
-    fakta: ([[under ? "Hovedentreprenør" : "Byggherre", d.motpartNavn], ["Kontrakt", d.standardNavn], ["Gjelder", `${SAKTYPER[s.type].navn}${pkt ? `, NS ${d.standard} ${pkt}` : ""}`],
+    fakta: ([[under ? "Hovedentreprenør" : "Byggherre", d.motpartNavn], ["Kontrakt", d.standardNavn], ["Gjelder", `${mot(SAKTYPER[s.type].navn, d.standard)}${pkt ? `, NS ${d.standard} ${pkt}` : ""}`],
       ["Oppdaget", d.dag(s.oppdaget.slice(0, 10))], ["Status", SAK_STATUS[s.status]], ["Adresse", d.adresse ?? ""], ["Utarbeidet av", d.utarbeidetAv], ["Dato", d.dato]] as [string, string][]).filter(([, v]) => v),
   });
   const fl = new Flyt(st);

@@ -2,7 +2,7 @@
 // kontraktssum, godkjente tillegg, krav som står åpne, avviste krav, fristforlengelse, hva som er fakturert
 // og hva som står igjen å fakturere – med varslene og svarene på hver sak, og advarsler om det som mangler.
 // Appen avgjør ingen juridiske spørsmål: den holder orden på tallene og dokumentasjonen.
-import { leggTilMnd, type NsKontrakt, type NsSak, type NsVarsel, type RegTillegg } from "./ns.ts";
+import { leggTilMnd, mot, type NsKontrakt, type Standard, type NsSak, type NsVarsel, type RegTillegg } from "./ns.ts";
 import type { OkonomiOrdre } from "./kontraktOkonomi.ts";
 
 export type LinjeStatus = "godkjent" | "krevd" | "bestridt" | "avvist";
@@ -41,7 +41,7 @@ const sakStatus = (s: NsSak["status"]): LinjeStatus | null =>
   s === "avklart" ? "godkjent" : s === "avvist" ? "avvist" : s === "bestridt" ? "bestridt" : s === "lukket" ? null : "krevd";
 
 export function sluttoppgjor(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "overtakelse" | "sluttoppstilling_sendt" | "fakturert_hittil">,
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "overtakelse" | "sluttoppstilling_sendt" | "fakturert_hittil"> & { standard?: Standard },
   x: { saker: NsSak[]; varsler: NsVarsel[]; tillegg: RegTillegg[]; ordrer?: OkonomiOrdre[]; egetKundenr?: number | null },
 ): Sluttoppgjor {
   const saker = x.saker.filter((s) => s.kontrakt_id === k.id).sort((a, b) => a.nr - b.nr);
@@ -98,9 +98,12 @@ export function sluttoppgjor(
   if (k.kontraktssum != null && !ordrer.length && k.fakturert_hittil == null) advarsler.push("Fakturert beløp er ikke registrert, så «til gode» kan være for høyt. Legg inn fakturert til nå på kontrakten.");
   if (!k.overtakelse) advarsler.push("Overtakelsen er ikke registrert. Fristen for sluttoppstillingen regnes fra overtakelsen.");
 
+  // NS 8415–8417: motparten er hovedentreprenøren
+  const m = (t: string) => mot(t, k.standard);
   return {
     kontraktssum: k.kontraktssum, godkjent, krevd, bestridt, avvist, sluttsum, fakturert,
-    tilgode: sluttsum != null ? sluttsum - fakturert : null, dagerKrevd, dagerGodkjent, linjer,
-    frist: k.overtakelse ? leggTilMnd(k.overtakelse, 2) : null, sendt, advarsler,
+    tilgode: sluttsum != null ? sluttsum - fakturert : null, dagerKrevd, dagerGodkjent,
+    linjer: linjer.map((l) => ({ ...l, historikk: l.historikk.map((h) => ({ ...h, hva: m(h.hva) })) })),
+    frist: k.overtakelse ? leggTilMnd(k.overtakelse, 2) : null, sendt, advarsler: advarsler.map(m),
   };
 }

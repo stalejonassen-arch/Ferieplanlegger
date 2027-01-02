@@ -4,7 +4,7 @@
 import { useApp } from "../App";
 import { api } from "../lib/api";
 import { kortDato } from "../lib/ferie";
-import { NIVA_CHIP, SAKTYPER, niva, type NsKontrakt } from "../lib/ns";
+import { NIVA_CHIP, SAKTYPER, mot, niva, type NsKontrakt } from "../lib/ns";
 import { kravForslag, sakFraForslag, SE_TILBAKE, type KravForslag } from "../lib/kravForslag";
 
 const KILDE: Record<KravForslag["kilde"], string> = { dagbok: "Dagbok", avvik: "Avvik", timer: "Timeføring" };
@@ -30,7 +30,7 @@ export function KravForslagDel({ k, apne }: { k: NsKontrakt; apne: (sakId: strin
       ny = await api.lagreNsSak({ kontrakt_id: k.id, ...sakFraForslag(f) });
       // Saken kan ikke kobles til en timeføring, så forslaget merkes som behandlet
       if (f.kilde === "timer") await api.avvisKravForslag({ kontrakt_id: k.id, kilde: f.kilde, kilde_id: f.kilde_id });
-    }, "Saken er opprettet. Vurder den og varsle byggherren.")
+    }, mot("Saken er opprettet. Vurder den og varsle byggherren.", k.standard))
       .then((ok) => { if (ok && ny) setTimeout(() => apne(ny), 300); });
   };
   const avvis = (f: KravForslag) => kjor(() => api.avvisKravForslag({ kontrakt_id: k.id, kilde: f.kilde, kilde_id: f.kilde_id }), "Forslaget er fjernet");
@@ -39,7 +39,7 @@ export function KravForslagDel({ k, apne }: { k: NsKontrakt; apne: (sakId: strin
     <section className="panel">
       <h2 style={{ margin: 0 }}>Kan gi krav?</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        {`Appen har lest dagbok, avvik og timeføringer de siste ${SE_TILBAKE} dagene og funnet noe som kan gi krav på tid eller penger, men som ikke er meldt som sak. Vurder hver av dem – fristen for å varsle byggherren går fra den dagen det skjedde.`}
+        {mot(`Appen har lest dagbok, avvik og timeføringer de siste ${SE_TILBAKE} dagene og funnet noe som kan gi krav på tid eller penger, men som ikke er meldt som sak. Vurder hver av dem – fristen for å varsle byggherren går fra den dagen det skjedde.`, k.standard)}
       </p>
       <div className="list">
         {liste.map((f) => {
@@ -50,7 +50,7 @@ export function KravForslagDel({ k, apne }: { k: NsKontrakt; apne: (sakId: strin
               <div style={{ minWidth: 0, flex: "1 1 260px" }}>
                 <div className="t">
                   {n !== "ok" && <span className={`chip ${NIVA_CHIP[n]}`}>{fristTekst(f)}</span>} {f.grunn}
-                  <span className="small muted">{` · forslag: ${SAKTYPER[f.type].navn}`}</span>
+                  <span className="small muted">{` · forslag: ${mot(SAKTYPER[f.type].navn, k.standard)}`}</span>
                 </div>
                 <div className="s">{`${KILDE[f.kilde]} ${kortDato(f.dato)}${navn(f.ansatt_id) ? ` · ${navn(f.ansatt_id)}` : ""}${n === "ok" ? ` · ${fristTekst(f)}` : ""}`}</div>
                 <div className="s" style={{ whiteSpace: "pre-wrap" }}>

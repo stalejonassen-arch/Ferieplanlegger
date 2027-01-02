@@ -44,6 +44,36 @@ const KORT_LT: Record<string, string> = {
 };
 const KORT: Record<Exclude<Sprak, "nb">, Record<string, string>> = { pl: KORT_PL, en: KORT_EN, lt: KORT_LT };
 
+// NS 8415–8417: når vi er underentreprenør, er motparten hovedentreprenøren. Skjermtekstene er da de samme som for
+// byggherren med ett ord byttet, så ordlistene trenger ikke hver tekst to ganger: finnes ikke teksten, slås
+// byggherre-utgaven opp, og ordet for byggherren byttes i oversettelsen.
+const HE = /(?<!\p{L})([Hh])ovedentreprenør(ens|en)?(?!\p{L})/gu;
+/** «hovedentreprenøren» → «byggherren» (alle bøyninger), så teksten kan slås opp i ordlista */
+export const tilByggherre = (s: string) =>
+  s.replace(HE, (_m, h: string, e?: string) => `${h === "H" ? "B" : "b"}yggherre${e === "ens" ? "ns" : e === "en" ? "n" : ""}`);
+/** Ordet for byggherren i oversettelsen → hovedentreprenøren (lengste bøyning først; venstre side er et regex-uttrykk) */
+const HE_ORD: Record<Exclude<Sprak, "nb">, [string, string][]> = {
+  en: [["Client", "Main contractor"], ["client", "main contractor"]],
+  // «inwestora» er både genitiv og akkusativ; «wykonawca» har to former (wykonawcy / wykonawcę)
+  pl: [["(?<=(?:przez|na|[Pp]owiadom|zawiadomi|zawiadomić) )inwestora", "głównego wykonawcę"], ["Inwestorowi", "Głównemu wykonawcy"], ["inwestorowi", "głównemu wykonawcy"], ["Inwestorem", "Głównym wykonawcą"], ["inwestorem", "głównym wykonawcą"],
+    ["Inwestorze", "Głównym wykonawcy"], ["inwestorze", "głównym wykonawcy"], ["Inwestora", "Głównego wykonawcy"], ["inwestora", "głównego wykonawcy"],
+    ["Inwestor", "Główny wykonawca"], ["inwestor", "główny wykonawca"]],
+  lt: [["Užsakovas", "Generalinis rangovas"], ["užsakovas", "generalinis rangovas"], ["Užsakovo", "Generalinio rangovo"], ["užsakovo", "generalinio rangovo"],
+    ["Užsakovui", "Generaliniam rangovui"], ["užsakovui", "generaliniam rangovui"], ["Užsakovą", "Generalinį rangovą"], ["užsakovą", "generalinį rangovą"],
+    ["Užsakovu", "Generaliniu rangovu"], ["užsakovu", "generaliniu rangovu"], ["Užsakove", "Generaliniame rangove"], ["užsakove", "generaliniame rangove"]],
+};
+export function hovedentreprenorI(s: string, sp: Exclude<Sprak, "nb">): string {
+  return HE_ORD[sp].reduce((t, [fra, til]) => t.replace(new RegExp(`(?<!\\p{L})${fra}(?!\\p{L})`, "gu"), til), s);
+}
+
+/** Direkte treff i ordlista eller en mal (eventuelt bare malene `bare` godtar); null når teksten ikke finnes */
+function slaaOpp(bok: Ordbok, s: string, bare?: (rx: RegExp) => boolean): string | null {
+  const direkte = bok.tekst[s];
+  if (direkte) return direkte;
+  for (const [rx, ut] of maler()) if ((!bare || bare(rx)) && rx.test(s)) return s.replace(rx, ut).replace(/\$\d/g, "");
+  return null;
+}
+
 /** Oversetter én tekst til det valgte språket, eller gir den tilbake uendret */
 export function oversett(tekst: string): string {
   const bok = ORDBOK[aktivt];
@@ -51,9 +81,16 @@ export function oversett(tekst: string): string {
   const s = tekst.replace(/\s+/g, " ").trim();
   if (!s) return tekst;
   const fore = tekst.match(/^\s*/)![0], etter = tekst.match(/\s*$/)![0];
-  const direkte = bok.tekst[s];
-  if (direkte) return fore + direkte + etter;
-  for (const [rx, ut] of maler()) if (rx.test(s)) return fore + s.replace(rx, ut).replace(/\$\d/g, "") + etter;
+  HE.lastIndex = 0;
+  if (HE.test(s)) {
+    // Egne tekster og maler for hovedentreprenøren først, så byggherre-utgaven – før generelle maler som «Godkjent av (.+)»
+    const egen = slaaOpp(bok, s, (rx) => rx.source.includes("hovedentrepren"));
+    if (egen != null) return fore + egen + etter;
+    const b = slaaOpp(bok, tilByggherre(s));
+    if (b != null) return fore + hovedentreprenorI(b, aktivt) + etter;
+  }
+  const funnet = slaaOpp(bok, s);
+  if (funnet != null) return fore + funnet + etter;
   // Datoer og korte tekster med måned/ukedag, f.eks. «10. okt.» eller «man 6.10»
   if (s.length < 300 && /\d/.test(s)) {
     const k = KORT[aktivt];
@@ -106,6 +143,8 @@ export async function settSprak(s: Sprak): Promise<void> {
 }
 
 export const sprak = () => aktivt;
+/** For tester: velg språk og ordliste uten å røre siden */
+export function _settOrdbokForTest(s: Sprak, bok?: Ordbok) { aktivt = s; if (bok && s !== "nb") { ORDBOK[s] = bok; kompilert.delete(s); } }
 /** Språket som sist ble brukt i denne nettleseren (før innlogging) */
 export function lagretSprak(): Sprak {
   try { const s = localStorage.getItem("sprak"); return erSprak(s) ? s : "nb"; } catch { return "nb"; }

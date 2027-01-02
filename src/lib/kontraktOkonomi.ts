@@ -1,7 +1,7 @@
 // ByggLogg Kontrakt: økonomien på en NS-kontrakt, og signaler når noe ser ut til å gå feil vei.
 // Samler kontraktssum, tillegg, krav, timer mot kalkyle og fakturering (Visma når den finnes).
 // Appen avgjør ingen juridiske spørsmål – den viser tallene og sier fra når de spriker.
-import { dagmulkt, leggTil, type NsKontrakt, type NsSak, type RegTillegg } from "./ns.ts";
+import { dagmulkt, leggTil, mot, type NsKontrakt, type NsSak, type RegTillegg, type Standard } from "./ns.ts";
 import { FORNY_DAGER, prognose, type Fremdrift, type Prognose } from "./prognose.ts";
 
 export type OkonomiTime = { prosjekt_id: string | null; dato?: string; timer: number | string; sak_id?: string | null; fakturerbar?: boolean };
@@ -54,7 +54,7 @@ export const ENDRING_GRENSE = 15;
 
 /** Økonomien på kontrakten. `opprettet` på tilleggene brukes til å finne dem som har ventet lenge. */
 export function kontraktOkonomi(
-  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse" | "fakturert_hittil">,
+  k: Pick<NsKontrakt, "id" | "prosjekt_id" | "kontraktssum" | "dagmulkt_promille" | "sluttfrist" | "overtakelse" | "fakturert_hittil"> & { standard?: Standard },
   x: {
     prosjekt: OkonomiProsjekt;
     saker: NsSak[];
@@ -155,6 +155,8 @@ export function kontraktOkonomi(
 
   return {
     kontraktssum: k.kontraktssum, godkjenteTillegg, kontraktsverdi, fakturert, fakturertKilde, gjenstar, andelFakturert,
-    ikkeFakturerteTillegg, venterTillegg, apneKrav, iSpill: venterTillegg + apneKrav, materiell, timer, prognose: pr, signaler,
+    ikkeFakturerteTillegg, venterTillegg, apneKrav, iSpill: venterTillegg + apneKrav, materiell, timer, prognose: pr,
+    // NS 8415–8417: motparten er hovedentreprenøren
+    signaler: signaler.map((s) => ({ ...s, hva: mot(s.hva, k.standard), ...(s.detalj ? { detalj: mot(s.detalj, k.standard) } : {}) })),
   };
 }

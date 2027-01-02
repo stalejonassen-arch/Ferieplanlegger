@@ -7,11 +7,14 @@ import {
   BREDDE, DEMPET, Flyt, GRONN, M, ORANSJE, ROD, TEKST, brytLinjer, rammer, rundRekt, startRapport, tegnForside,
   type Fonter, type Logo,
 } from "./pdfStil";
+import { mot, type Standard } from "./ns";
 import type { LinjeStatus, Sluttoppgjor } from "./sluttoppgjor";
 
 export interface SluttoppstillingData {
   firma: string; firmaLinje?: string; bunn?: string; logo?: Logo | null; drakt?: Drakt | null;
   prosjekt: string; adresse?: string; byggherre: string; standard: string;
+  /** Standarden (8405 …). På NS 8415–8417 står «hovedentreprenøren» der det ellers står «byggherren». */
+  std?: Standard;
   overtakelse?: string; frist?: string; dato: string; utarbeidetAv: string; utkast: boolean;
   s: Sluttoppgjor;
   /** «12.3.2027» – datoformat fra appen */
@@ -39,13 +42,13 @@ export async function lagSluttoppstilling(d: SluttoppstillingData, fonter?: Part
       { ikon: "graf", tall: s.tilgode != null ? krKort(s.tilgode) : "–", tekst: "til gode", farge: (s.tilgode ?? 0) > 0 ? ORANSJE : GRONN },
       { ikon: "kalender", tall: String(s.dagerKrevd), tekst: s.dagerKrevd === 1 ? "dag fristforlengelse krevd" : "dager fristforlengelse krevd" },
     ],
-    fakta: ([["Byggherre", d.byggherre], ["Kontrakt", d.standard], ["Overtakelse", d.overtakelse ?? ""], ["Sendes innen", d.frist ?? ""], ["Utarbeidet av", d.utarbeidetAv], ["Dato", d.dato]] as [string, string][]).filter(([, v]) => v),
+    fakta: ([[mot("Byggherre", d.std), d.byggherre], ["Kontrakt", d.standard], ["Overtakelse", d.overtakelse ?? ""], ["Sendes innen", d.frist ?? ""], ["Utarbeidet av", d.utarbeidetAv], ["Dato", d.dato]] as [string, string][]).filter(([, v]) => v),
   });
 
   const fl = new Flyt(st);
   fl.sider.push(f);
   fl.nySide();
-  if (d.utkast) fl.boks("Dette er et utkast laget av ByggLogg. Merk sluttoppstillingen som sendt i appen for å fjerne utkastmerket. Gå gjennom tallene og forbeholdene før sluttoppstillingen sendes byggherren.", { tittel: "Utkast", farge: ORANSJE, str: 10 });
+  if (d.utkast) fl.boks(mot("Dette er et utkast laget av ByggLogg. Merk sluttoppstillingen som sendt i appen for å fjerne utkastmerket. Gå gjennom tallene og forbeholdene før sluttoppstillingen sendes byggherren.", d.std), { tittel: "Utkast", farge: ORANSJE, str: 10 });
 
   // Oppstillingen
   fl.overskrift("Oppstilling", "liste", 80);
@@ -84,7 +87,7 @@ export async function lagSluttoppstilling(d: SluttoppstillingData, fonter?: Part
   const avvist = s.linjer.filter((x) => x.status === "avvist");
   if (avvist.length) {
     fl.y -= 8;
-    fl.avsnitt("Krav byggherren har avvist (ikke med i sluttsummen, men opprettholdt ved forbehold):", 9.5, B, DEMPET);
+    fl.avsnitt(mot("Krav byggherren har avvist (ikke med i sluttsummen, men opprettholdt ved forbehold):", d.std), 9.5, B, DEMPET);
     for (const l of avvist) fl.avsnitt(`• ${l.tekst}${l.belop != null ? ` – ${kr(l.belop)}` : ""}${l.dager ? `, ${l.dager} dager` : ""}`, 9.5, R, DEMPET, 8);
   }
 
@@ -102,7 +105,7 @@ export async function lagSluttoppstilling(d: SluttoppstillingData, fonter?: Part
   }
 
   fl.overskrift("Forbehold", "skjold", 60);
-  fl.avsnitt("Vi tar forbehold om å fremme krav som følger av forhold vi ikke kjente til da sluttoppstillingen ble laget, og om å opprettholde krav byggherren har avvist eller bestridt.", 10);
+  fl.avsnitt(mot("Vi tar forbehold om å fremme krav som følger av forhold vi ikke kjente til da sluttoppstillingen ble laget, og om å opprettholde krav byggherren har avvist eller bestridt.", d.std), 10);
 
   rammer(st, fl.sider, { tittel: d.prosjekt, type: "Sluttoppstilling", bunn: d.bunn ?? d.firma });
   return doc.save();

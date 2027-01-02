@@ -11,6 +11,7 @@ import {
   FRISTTYPER, NIVA_CHIP, NIVA_TEKST, SAKTYPER, SAK_CHIP, SAK_STATUS, STANDARDER,
   epostHolder, frister, fraSkjema, punkt, sorterSaker, tilSkjema,
   type FristType, type KontraktSkjema, type NsKontrakt, type Standard,
+  mot,
 } from "../lib/ns";
 import type { Prosjekt } from "../lib/timer";
 import { usePlanlegger } from "./Plan";
@@ -114,7 +115,7 @@ function Kontraktskort({ k, endre }: { k: NsKontrakt; endre: () => void }) {
           {k.bh_telefon && <> · <a href={`tel:${k.bh_telefon.replace(/[^\d+]/g, "")}`}>{k.bh_telefon}</a></>}</span>
         {k.sikkerhet && <span>Sikkerhet: {k.sikkerhet}</span>}
         <span>{epostHolder(k.standard, k.epost_skriftlig) ? "E-post gjelder som skriftlig varsel på dette prosjektet." : "Det er ikke registrert at e-post gjelder som skriftlig. Sjekk kontrakten før du varsler på e-post."}</span>
-        {k.bh_skjema && <span>Byggherren krever egne skjema for varsler.</span>}
+        {k.bh_skjema && <span>{mot("Byggherren krever egne skjema for varsler.", k.standard)}</span>}
         {k.notat && <span style={{ whiteSpace: "pre-wrap" }}>{k.notat}</span>}
       </div>
       <p className="small muted" style={{ margin: 0 }}>Appen holder orden på frister og varsler. Den avgjør ingen juridiske spørsmål – er du i tvil, sjekk kontrakten eller spør daglig leder.</p>
@@ -131,7 +132,7 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
   const lagre = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = fraSkjema(f, p.id, k?.id);
-    if ("feil" in r) { setFeil(r.feil); return; }
+    if ("feil" in r) { setFeil(mot(r.feil, f.standard)); return; }
     setFeil("");
     if (await kjor(() => api.lagreKontrakt(r.ok).then(() => {}), k ? "Kontrakten er lagret" : "Kontrakten er registrert")) lukk();
   };
@@ -159,7 +160,7 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
         <label className="field"><span className="label">Vår varslingsfrist (dager)</span>
           <input type="text" inputMode="numeric" value={f.varsel_dager} onChange={(e) => sett("varsel_dager", e.target.value)} /></label>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Standarden sier ofte «uten ugrunnet opphold». Vår varslingsfrist er hvor mange dager vi selv gir oss på å varsle byggherren etter at noe er oppdaget.</p>
+      <p className="small muted" style={{ margin: 0 }}>{mot("Standarden sier ofte «uten ugrunnet opphold». Vår varslingsfrist er hvor mange dager vi selv gir oss på å varsle byggherren etter at noe er oppdaget.", f.standard)}</p>
       <h3 style={{ margin: "8px 0 0" }}>{STANDARDER[f.standard].rolle === "under" ? "Hovedentreprenørens representant" : "Byggherrens representant"}</h3>
       <div className="row">
         <label className="field"><span className="label">Navn og rolle</span>
@@ -174,7 +175,7 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
         <span>Det er avtalt at e-post gjelder som skriftlig varsel</span></label>
       <label className="row small" style={{ gap: 8, alignItems: "center" }}>
         <input type="checkbox" checked={f.bh_skjema} onChange={(e) => sett("bh_skjema", e.target.checked)} />
-        <span>Byggherren krever egne skjema for varsler</span></label>
+        <span>{mot("Byggherren krever egne skjema for varsler", f.standard)}</span></label>
       <label className="field"><span className="label">Sikkerhet</span>
         <input type="text" value={f.sikkerhet} onChange={(e) => sett("sikkerhet", e.target.value)} placeholder="F.eks. Bankgaranti 10 % i byggetiden, 3 % i reklamasjonstiden" /></label>
       <label className="field"><span className="label">Notat</span>
@@ -236,7 +237,7 @@ function Saker({ k, apne }: { k: NsKontrakt; apne: (sakId: string) => void }) {
   return (
     <section className="panel">
       <h2 style={{ margin: 0 }}>Saker</h2>
-      <p className="small muted" style={{ margin: 0 }}>Hendelser som kan gi krav på tid eller penger: endringer, pålegg, forsinkelser fra byggherren og liknende.</p>
+      <p className="small muted" style={{ margin: 0 }}>{mot("Hendelser som kan gi krav på tid eller penger: endringer, pålegg, forsinkelser fra byggherren og liknende.", k.standard)}</p>
       {saker.length ? (
         <div className="list">
           {saker.map((s) => {
@@ -246,7 +247,7 @@ function Saker({ k, apne }: { k: NsKontrakt; apne: (sakId: string) => void }) {
               <div key={s.id} className={`item ${SAK_CHIP[s.status] === "demo" ? "godkjent" : SAK_CHIP[s.status]}`}>
                 <div style={{ minWidth: 0 }}>
                   <div className="t">Sak {s.nr}: {s.tittel}</div>
-                  <div className="s">{SAKTYPER[s.type].navn}{pkt ? ` (NS ${k.standard} ${pkt})` : ""} · oppdaget {kortDato(lokalDato(s.oppdaget))}{navn(s.meldt_av) ? ` av ${navn(s.meldt_av)}` : ""}</div>
+                  <div className="s">{mot(SAKTYPER[s.type].navn, k.standard)}{pkt ? ` (NS ${k.standard} ${pkt})` : ""} · oppdaget {kortDato(lokalDato(s.oppdaget))}{navn(s.meldt_av) ? ` av ${navn(s.meldt_av)}` : ""}</div>
                   {(s.belop != null && planlegger) || s.dager != null ? (
                     <div className="s">{[s.belop != null && planlegger ? `${kr(s.belop)} eks. mva` : "", s.dager != null ? `${s.dager} dager fristforlengelse` : ""].filter(Boolean).join(" · ")}</div>
                   ) : null}

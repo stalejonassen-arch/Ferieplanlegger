@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../App";
 import { api } from "../lib/api";
 import { bruker } from "../lib/moduler";
-import { MELD_TYPER, SAKTYPER, delMelding, type NsKontrakt, type SakType } from "../lib/ns";
+import { MELD_TYPER, SAKTYPER, delMelding, mot, type NsKontrakt, type SakType } from "../lib/ns";
 
 /** NS-kontrakten på prosjektet, hvis modulen er på og prosjektet har en */
 export function useNsKontrakt(prosjektId: string | null | undefined): NsKontrakt | undefined {
@@ -56,7 +56,7 @@ export function MeldHendelse({ prosjektId, fra, liten }: { prosjektId: string | 
           <h2 style={{ margin: 0 }}>Har det skjedd noe?</h2>
           {knapp}
         </div>
-        <p className="small muted" style={{ margin: 0 }}>Prosjektet er på NS-kontrakt. Ber byggherren om noe ekstra, mangler tegninger eller blir dere hindret, meld det med en gang – fristen for å varsle er kort.</p>
+        <p className="small muted" style={{ margin: 0 }}>{mot("Prosjektet er på NS-kontrakt. Ber byggherren om noe ekstra, mangler tegninger eller blir dere hindret, meld det med en gang – fristen for å varsle er kort.", k.standard)}</p>
       </section>
     );
   }
@@ -70,7 +70,7 @@ export function MeldHendelse({ prosjektId, fra, liten }: { prosjektId: string | 
       <div className="meld-typer" role="group" aria-label="Hva gjelder det?">
         {MELD_TYPER.map((t) => (
           <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}>
-            <b>{SAKTYPER[t].navn}</b><span>{SAKTYPER[t].hjelp}</span>
+            <b>{mot(SAKTYPER[t].navn, k.standard)}</b><span>{mot(SAKTYPER[t].hjelp, k.standard)}</span>
           </button>
         ))}
       </div>
@@ -85,7 +85,7 @@ export function MeldHendelse({ prosjektId, fra, liten }: { prosjektId: string | 
           <button className="btn primary" disabled={!tittel || sender}>{sender ? "Sender …" : "Send"}</button>
         </div>
       </>}
-      <p className="small muted" style={{ margin: 0 }}>Saken går til prosjektleder, som vurderer den og varsler byggherren. Appen avgjør ingen juridiske spørsmål.</p>
+      <p className="small muted" style={{ margin: 0 }}>{mot("Saken går til prosjektleder, som vurderer den og varsler byggherren. Appen avgjør ingen juridiske spørsmål.", k.standard)}</p>
     </form>
   );
 }

@@ -39,7 +39,7 @@ export function SluttoppgjorDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt; ap
         bunn: [f.navn, f.orgnr && `Org.nr. ${orgnrVis(f.orgnr)}`, f.adresseLinje, f.telefon && `Tlf. ${f.telefon}`].filter(Boolean).join("  ·  "),
         logo: await firmaLogo(d), drakt: d.drakt ?? null,
         prosjekt: `${p.visma_nr ? `${p.visma_nr} · ` : ""}${p.navn}`, adresse: p.adresse || undefined,
-        byggherre: [kunde, k.bh_navn].filter(Boolean).join(", ") || "–", standard: STANDARDER[k.standard].navn,
+        byggherre: [kunde, k.bh_navn].filter(Boolean).join(", ") || "–", standard: STANDARDER[k.standard].navn, std: k.standard,
         overtakelse: k.overtakelse ? langDato(k.overtakelse) : undefined, frist: s.frist ? langDato(s.frist) : undefined,
         dato: langDato(idag), utarbeidetAv: meg.navn, utkast: !s.sendt, s, dagTekst: (iso) => langDato(iso),
       });

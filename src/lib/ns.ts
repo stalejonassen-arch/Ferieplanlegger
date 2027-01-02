@@ -18,6 +18,12 @@ export const STANDARDER: Record<Standard, { navn: string; rolle: "hoved" | "unde
 
 /** Den vi varsler: byggherren, eller hovedentreprenøren når vi er underentreprenør (NS 8415–8417) */
 export const motpart = (std: Standard) => (STANDARDER[std].rolle === "under" ? "hovedentreprenøren" : "byggherren");
+/** Skjermtekst skrevet for byggherren, tilpasset kontrakten: på NS 8415–8417 står «hovedentreprenøren» i stedet (alle bøyninger).
+ *  «Byggherreforskriften» o.l. røres ikke. Uten standard står teksten urørt. */
+export function mot(tekst: string, std: Standard | null | undefined): string {
+  if (!std || STANDARDER[std]?.rolle !== "under") return tekst;
+  return tekst.replace(/(?<!\p{L})([Bb])yggherre(ns|n)?(?!\p{L})/gu, (_m, b: string, e?: string) => `${b === "B" ? "H" : "h"}ovedentreprenør${e === "ns" ? "ens" : e === "n" ? "en" : ""}`);
+}
 
 export const SAKTYPER: Record<SakType, { navn: string; hjelp: string }> = {
   endring: { navn: "Endringsordre", hjelp: "Byggherren har bestilt en endring skriftlig." },
@@ -502,18 +508,18 @@ const csvDato = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 
 /** Endringsregisteret som Excel-fil (semikolon og BOM, som de andre nedlastingene i appen): én linje per sak,
  *  og én linje per tillegg under saken. Tillegg uten sak og summen kommer til slutt. Beløp eks. mva. */
-export function endringsregisterCsv<T extends RegTillegg>(reg: Endringsregister<T>, prosjekt: string, idag: string): string {
+export function endringsregisterCsv<T extends RegTillegg>(reg: Endringsregister<T>, prosjekt: string, idag: string, std?: Standard): string {
   const rader: (string | number)[][] = [
     [`Endringsregister – ${prosjekt}`], [`Per ${idag}. Beløp eks. mva.`], [],
     ["Sak", "Type", "Tittel", "Status", "Krevd", "Dager", "Tillegg", "Pris", "Tilleggsstatus", "Godkjent av", "Godkjent dato", "Hvor godkjenningen står"],
   ];
   const tilleggLinje = (nr: string, t: T): (string | number)[] => [
-    nr, "", "", "", "", "", t.tittel, csvTall(t.pris), NS_TILLEGG_STATUS[t.status],
+    nr, "", "", "", "", "", t.tittel, csvTall(t.pris), mot(NS_TILLEGG_STATUS[t.status], std),
     t.signert_tid ? t.signert_navn : "", csvDato(t.signert_tid), t.bh_ref ?? "",
   ];
   for (const r of reg.rader) {
     const s = r.sak;
-    rader.push([s.nr, SAKTYPER[s.type].navn, s.tittel, SAK_STATUS[s.status], csvTall(r.krav), csvTall(s.dager), "", "", "", "", "", ""]);
+    rader.push([s.nr, mot(SAKTYPER[s.type].navn, std), s.tittel, SAK_STATUS[s.status], csvTall(r.krav), csvTall(s.dager), "", "", "", "", "", ""]);
     for (const t of r.tillegg) rader.push(tilleggLinje(String(s.nr), t));
   }
   const ukoblet = reg.ukoblet.filter((t) => t.status !== "avvist");

@@ -31,7 +31,7 @@ import { Befaringer } from "./Befaring";
 import { Snakk, useKi } from "./Ki";
 import { KontraktDel, presserendeFrister } from "./Kontrakt";
 import { MeldHendelse, useNsKontrakt } from "./MeldHendelse";
-import { NS_TILLEGG_STATUS, meldTekstFra } from "../lib/ns";
+import { NS_TILLEGG_STATUS, meldTekstFra, mot } from "../lib/ns";
 import { GodkjennBh, Godkjent, KobleSak } from "./Endringsregister";
 import { usePlanlegger } from "./Plan";
 
@@ -412,7 +412,7 @@ function TilleggDel({ p }: { p: Prosjekt }) {
       <form className="panel" onSubmit={lagre}>
         <h2 style={{ margin: 0 }}>Nytt tilleggsarbeid</h2>
         {ns
-          ? <p className="small muted">Arbeid som ikke var med i kontrakten. Prosjektet er på NS-kontrakt: koble tillegget til saken det hører til. Leder eller prosjektleder registrerer godkjenningen fra byggherrens representant.</p>
+          ? <p className="small muted">{mot("Arbeid som ikke var med i kontrakten. Prosjektet er på NS-kontrakt: koble tillegget til saken det hører til. Leder eller prosjektleder registrerer godkjenningen fra byggherrens representant.", ns.standard)}</p>
           : <p className="small muted">Arbeid som ikke var med i tilbudet. Registrer det med en gang, og la kunden signere på skjermen, så blir det ikke glemt på fakturaen.</p>}
         <label className="field"><span className="label">Hva skal gjøres?</span>
           <input type="text" value={ny.tittel} onChange={(e) => setNy({ ...ny, tittel: e.target.value })} placeholder="F.eks. Skifte råtten svill under vindu" required /></label>
@@ -452,9 +452,9 @@ function TilleggDel({ p }: { p: Prosjekt }) {
                   {ns && x.bh_ref ? <Godkjent t={x} /> : x.signert_tid && <div className="s">Signert av {x.signert_navn} {new Date(x.signert_tid).toLocaleDateString("nb-NO", { day: "numeric", month: "short" })}</div>}
                 </div>
                 <div className="acts">
-                  <span className={`chip ${tilleggKlasse[x.status]}`}>{ns ? NS_TILLEGG_STATUS[x.status] : TILLEGG_STATUS[x.status]}</span>
+                  <span className={`chip ${tilleggKlasse[x.status]}`}>{ns ? mot(NS_TILLEGG_STATUS[x.status], ns.standard) : TILLEGG_STATUS[x.status]}</span>
                   {ns && x.status !== "avvist" && <KobleSak t={x} k={ns} />}
-                  {ns ? planlegger && x.status === "utkast" && godkjenn !== x.id && <button className="btn sm ok" onClick={() => setGodkjenn(x.id)}>Godkjent av byggherren</button> : x.status === "utkast" && <button className="btn sm ok" onClick={() => setSigner(x)}>Kunden signerer</button>}
+                  {ns ? planlegger && x.status === "utkast" && godkjenn !== x.id && <button className="btn sm ok" onClick={() => setGodkjenn(x.id)}>{mot("Godkjent av byggherren", ns.standard)}</button> : x.status === "utkast" && <button className="btn sm ok" onClick={() => setSigner(x)}>Kunden signerer</button>}
                   {leder && x.status === "signert" && <button className="btn sm" onClick={() => kjor(() => api.lagreTillegg({ id: x.id, prosjekt_id: p.id, tittel: x.tittel, status: "fakturert" }).then(() => {}), "Merket som fakturert")}>Fakturert</button>}
                   {leder && x.status === "utkast" && <button className="btn sm no" onClick={() => kjor(() => api.lagreTillegg({ id: x.id, prosjekt_id: p.id, tittel: x.tittel, status: "avvist" }).then(() => {}), "Avvist")}>Avvis</button>}
                 </div>
