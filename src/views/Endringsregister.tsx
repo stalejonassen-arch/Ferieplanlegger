@@ -9,8 +9,9 @@ import { kortDato } from "../lib/ferie";
 import { lokalDato } from "../lib/dag";
 import type { Tillegg } from "../lib/hms";
 import { t2 } from "../lib/timer";
+import { lastNedCsv } from "../lib/lonn";
 import {
-  NS_TILLEGG_STATUS, SAK_CHIP, SAK_STATUS, bhGodkjenning, endringsregister,
+  NS_TILLEGG_STATUS, SAK_CHIP, SAK_STATUS, bhGodkjenning, endringsregister, endringsregisterCsv,
   type NsKontrakt, type RegisterRad,
 } from "../lib/ns";
 import { usePlanlegger } from "./Plan";
@@ -23,9 +24,18 @@ export function Endringsregister({ k, apne }: { k: NsKontrakt; apne: (sakId: str
   const { d } = useApp();
   const reg = endringsregister(k, d.nsSaker ?? [], d.tillegg);
   const rader = reg.rader.filter((r) => r.tillegg.length > 0 || r.krav != null || r.sak.dager != null || r.sak.type === "endring");
+  const prosjekt = d.prosjekter.find((p) => p.id === k.prosjekt_id);
+  const lastNed = () => {
+    const navn = prosjekt?.navn ?? "prosjekt";
+    const fil = `endringsregister-${(prosjekt?.visma_nr ?? navn).toString().replace(/[^\wæøåÆØÅ-]+/g, "-")}.csv`;
+    lastNedCsv(endringsregisterCsv({ ...reg, rader }, navn, lokalDato(new Date().toISOString())), fil);
+  };
   return (
     <section className="panel">
-      <h2 style={{ margin: 0 }}>Endringsregister</h2>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <h2 style={{ margin: 0 }}>Endringsregister</h2>
+        {(rader.length > 0 || reg.ukoblet.length > 0) && <button className="btn sm" onClick={lastNed}>Last ned (Excel)</button>}
+      </div>
       <p className="small muted" style={{ margin: 0 }}>Endringer og krav på kontrakten, med tilleggene som hører til. På NS-prosjekter godkjennes tillegget av byggherrens representant, ikke av kunden på skjermen.</p>
       <div className="legend" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         <div><span className="label">Krevd</span><span className="v">{kr(reg.sum.krav)}</span><span className="small muted">eks. mva</span></div>
