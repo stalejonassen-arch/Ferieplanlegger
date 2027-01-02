@@ -5,6 +5,7 @@ Appen avgjør ingen juridiske spørsmål. Teksten i NS-standardene gjengis ikke,
 
 ## Regler for hver kjøring
 
+- **Fra 2. jan. 2027 skjer arbeidet på `kontrakt-plattform`** (Ståle: «den vi har kommet lengst på»). Denne grenen får ingen nye steg.
 - Jobb bare på grenen `kontrakt-pilot`. Aldri flett inn i `main`, aldri deploy.
 - Ingen migreringer mot den ekte Supabase-databasen, ingen e-post eller push til ekte mottakere.
 - Før hver commit: `npx tsc -b` og `npx vitest run` skal være grønne (unntatt den kjente `svenn.test.ts`-feilen som mangler testfil).
