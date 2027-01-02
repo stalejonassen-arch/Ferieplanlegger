@@ -62,6 +62,7 @@ create table public.ns_saker (
   status        text not null default 'ny' check (status in ('ny', 'varslet', 'krav', 'avklart', 'avvist', 'bestridt', 'lukket')),
   belop         numeric(14,2),
   dager         integer check (dager is null or dager >= 0),  -- krav om fristforlengelse
+  regning       boolean not null default false,              -- arbeidet gjøres på regning (ukeoppgaver)
   opprettet     timestamptz not null default now(),
   unique (kontrakt_id, nr)
 );
@@ -401,13 +402,72 @@ create policy byggemote_punkter_skriv on public.byggemote_punkter for all to aut
 revoke all on public.byggemoter, public.byggemote_punkter from anon;
 grant select, insert, update, delete on public.byggemoter, public.byggemote_punkter to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Regningsarbeid: én oppgave per uke til byggherren (timer, materiell, pris). Linjene fryses når oppgaven er sendt, og da kan
+-- bare svaret endres (bevis). Timer som føres senere, kommer på en ny oppgave for samme uke. Bare leder og prosjektleder ser prisene.
+-- ---------------------------------------------------------------------------
+create table public.regningsoppgaver (
+  id            uuid primary key default gen_random_uuid(),
+  bedrift_id    smallint not null default 1 references public.bedrifter(id),
+  sak_id        uuid not null references public.ns_saker(id) on delete cascade,
+  uke           date not null check (extract(isodow from uke) = 1),   -- mandagen i uka
+  linjer        jsonb not null default '[]' check (jsonb_typeof(linjer) = 'array'),
+  materiell     jsonb not null default '[]' check (jsonb_typeof(materiell) = 'array'),
+  timepris      numeric(10,2) check (timepris is null or timepris >= 0),
+  paaslag       numeric(5,2) not null default 0 check (paaslag >= 0),
+  merknad       text not null default '',
+  sendt         date,                         -- null = utkast
+  sendt_til     text not null default '',
+  svar          text check (svar in ('godkjent', 'innsigelse')),
+  svar_dato     date,
+  svar_tekst    text not null default '',
+  avklart       date,                         -- innsigelsen er besvart eller avklart
+  opprettet_av  uuid references public.ansatte(id) on delete set null,
+  opprettet     timestamptz not null default now(),
+  check (sendt is null or jsonb_array_length(linjer) + jsonb_array_length(materiell) > 0),
+  check (svar is null or (sendt is not null and svar_dato is not null and svar_dato >= sendt))
+);
+create unique index regningsoppgaver_ett_utkast on public.regningsoppgaver (sak_id, uke) where sendt is null;
+create index regningsoppgaver_sak on public.regningsoppgaver (sak_id);
+
+create or replace function public.regningsoppgave_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare b smallint;
+begin
+  select bedrift_id into b from public.ns_saker where id = new.sak_id;
+  if b is distinct from public.min_bedrift() then raise exception 'Saken finnes ikke.'; end if;
+  new.bedrift_id := b;
+  if tg_op = 'INSERT' then
+    new.opprettet_av := public.mitt_ansatt_id();
+  else
+    new.sak_id := old.sak_id; new.opprettet_av := old.opprettet_av; new.opprettet := old.opprettet;
+    if old.sendt is not null and (new.uke, new.linjer, new.materiell, new.timepris, new.paaslag, new.merknad, new.sendt, new.sendt_til)
+       is distinct from (old.uke, old.linjer, old.materiell, old.timepris, old.paaslag, old.merknad, old.sendt, old.sendt_til) then
+      raise exception 'En sendt ukeoppgave kan ikke endres.' using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger regningsoppgave_vakt before insert or update on public.regningsoppgaver
+  for each row execute function public.regningsoppgave_vakt();
+
+alter table public.regningsoppgaver enable row level security;
+create policy regningsoppgaver_les on public.regningsoppgaver for select to authenticated using (bedrift_id = public.min_bedrift() and public.er_planlegger());
+create policy regningsoppgaver_ny on public.regningsoppgaver for insert to authenticated with check (bedrift_id = public.min_bedrift() and public.er_planlegger());
+create policy regningsoppgaver_endre on public.regningsoppgaver for update to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger()) with check (bedrift_id = public.min_bedrift() and public.er_planlegger());
+create policy regningsoppgaver_slett on public.regningsoppgaver for delete to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger() and sendt is null);
+revoke all on public.regningsoppgaver from anon;
+grant select, insert, update, delete on public.regningsoppgaver to authenticated;
+
 revoke all on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler from anon;
 grant select, insert, update, delete on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler to authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift, public.byggemoter, public.byggemote_punkter;
+    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift, public.byggemoter, public.byggemote_punkter, public.regningsoppgaver;
   end if;
 end $$;
 

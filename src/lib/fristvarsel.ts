@@ -5,7 +5,7 @@
 //  * Passert: push til prosjektleder, og purring til daglig leder. Gjentas hver 7. dag så lenge fristen står åpen.
 // Hvert varsel logges (push_logg), så det går aldri ut to ganger. Appen avgjør ingen juridiske spørsmål.
 // Filen importeres også av Deno (edge-funksjonen), så importene må ha filendelse og ingen avhengigheter.
-import { frister, type Frist, type KontraktFrist, type Mote, type NsKontrakt, type NsSak, type NsVarsel } from "./ns.ts";
+import { frister, type EgenFrist, type Frist, type KontraktFrist, type Mote, type NsKontrakt, type NsSak, type NsVarsel } from "./ns.ts";
 
 export type FvAnsatt = { id: string; navn: string; rolle: string; aktiv: boolean; sprak: string | null; bedrift_id?: number | null };
 export type FvProsjekt = { id: string; navn: string; aktiv: boolean };
@@ -49,6 +49,8 @@ export function fristvarsler(x: {
   kontrakter: FvKontrakt[]; saker: NsSak[]; varsler: NsVarsel[]; kfrister: KontraktFrist[];
   /** Byggemøter: referat som ikke er gått gjennom, gir frist for innsigelser */
   moter?: (Mote & { kontrakt_id: string })[];
+  /** Ukeoppgaver for regningsarbeid (regning.ts) */
+  egne?: EgenFrist[];
   ansatte: FvAnsatt[]; prosjekter: FvProsjekt[];
 }, idag: string): Fristpush[] {
   const ut: Fristpush[] = [];
@@ -58,7 +60,7 @@ export function fristvarsler(x: {
     if (!p || !p.aktiv) continue;
     const ledere = x.ansatte.filter((a) => a.aktiv && a.rolle === "leder" && (k.bedrift_id == null || a.bedrift_id == null || a.bedrift_id === k.bedrift_id));
     const saker = x.saker.filter((s) => s.kontrakt_id === k.id);
-    const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id));
+    const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id), (x.egne ?? []).filter((f) => f.kontrakt_id === k.id));
     for (const f of fs) {
       const t = trinn(f, idag);
       if (!t) continue;

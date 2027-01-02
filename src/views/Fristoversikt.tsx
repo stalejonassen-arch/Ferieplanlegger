@@ -8,12 +8,15 @@ import { apneProsjektDel } from "../lib/navigasjon";
 import { NIVA_CHIP, NIVA_TEKST, fristoversikt } from "../lib/ns";
 import { firma } from "../lib/profil";
 import { timepris } from "../lib/faktura";
+import { regningFrister } from "../lib/regning";
 import { ukenr, ukeOppsummering, ukestatus, ukestatusEpost } from "../lib/ukestatus";
+
+const egne = (d: ReturnType<typeof useApp>["d"], idag: string) => regningFrister({ saker: d.nsSaker ?? [], timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag);
 
 /** Antall frister som er passert på tvers av prosjektene (tallet på fanen) */
 export function passerteFrister(d: ReturnType<typeof useApp>["d"], idag: string): number {
   if (!(d.kontrakter ?? []).length) return 0;
-  return fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter, moter: d.byggemoter ?? [] }, idag)
+  return fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter, moter: d.byggemoter ?? [], egne: egne(d, idag) }, idag)
     .filter((f) => f.niva === "over").length;
 }
 
@@ -21,7 +24,7 @@ export function Fristoversikt() {
   const { d, idag } = useApp();
   const [alle, setAlle] = useState(false);
   if (!(d.kontrakter ?? []).length) return null;
-  const liste = fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter, moter: d.byggemoter ?? [] }, idag, alle ? 14 : 0);
+  const liste = fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter, moter: d.byggemoter ?? [], egne: egne(d, idag) }, idag, alle ? 14 : 0);
   const over = liste.filter((f) => f.niva === "over").length;
   const prosjekter = new Set(liste.map((f) => f.prosjekt_id)).size;
   return (
@@ -66,6 +69,7 @@ export function Ukestatus() {
     kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [],
     prosjekter: d.prosjekter, tillegg: d.tillegg, timer: d.timer, ordrer: d.ordrer, egetKundenr: d.egetKundenr,
     dagbok: d.dagbok, avvik: d.avvik, avvist: d.nsForslagAvvist ?? [],
+    moter: d.byggemoter ?? [], egne: egne(d, idag),
     fremdrift: d.kontraktFremdrift, timepris: timepris(d, Number(idag.slice(0, 4))),
   }, idag);
   if (!liste.length) return null;

@@ -45,7 +45,7 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [ ] 21. Lese kontrakten med KI: fyll ut kontraktskortet, og vis avvikene fra standarden med sidehenvisning. Mennesket godkjenner.
 - [x] 22. Byggemøter og referater: møtet, frist for innsigelser, og punkter som blir saker.
 - [ ] 23. Lenke til byggherren for å lese, kvittere og svare på varsler (kolonnen `token` finnes, men er ikke i bruk), og e-postsending fra appen.
-- [ ] 24. (I ARBEID i Ståles chat, 2. jan. kl. 18.40 – ta et annet steg) Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
+- [x] 24. Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
 - [ ] 25. Porteføljevisning i kroner på tvers av prosjekter og selskaper.
 - [ ] 26. Varsler fra våre underentreprenører, og frister for å svare dem.
 - [x] 27. «Byggherren» → «hovedentreprenøren» i resten av skjermtekstene for NS 8415–8417 (gjort i frister, kontraktskort og brev).
@@ -54,7 +54,7 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 Ståle 2. jan. 2027: arbeidet skal gå hele tiden. Kjøringen går tre ganger om dagen. Når alle stegene er krysset av, legger kjøringen selv til nye små og konkrete steg her (innenfor reglene over) og fortsetter. Valg som er Ståles går fortsatt under «Spørsmål til Ståle».
 - [x] 29. Kontrakt som egen side (uten prosjektkort og modulknapper), med «Gjør dette nå» øverst på vanlig norsk. «Følg opp» heter «Gjør nå», «Økonomi» heter «Penger og prognose».
 
-Til advokaten, i tillegg til malene: 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse. Også: hvilket punkt i standardene som gjelder innsigelse mot møtereferat, og om fristen skal merkes som «kravet kan gå tapt» (nå er den ikke det, og vi bruker vår egen varslingsfrist).
+Til advokaten, i tillegg til malene: teksten om regningsarbeid (ukeoppgaver, 14 dagers kontroll, og at oppgaven «vanligvis legges til grunn» når byggherren ikke innvender noe), 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse. Også: hvilket punkt i standardene som gjelder innsigelse mot møtereferat, og om fristen skal merkes som «kravet kan gå tapt» (nå er den ikke det, og vi bruker vår egen varslingsfrist).
 
 ## Spørsmål til Ståle
 
@@ -89,6 +89,8 @@ Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler f
 
 - 2027-01-02: Steg 29 ferdig etter tilbakemelding fra Ståle om at det var vanskelig å se hva som var nytt. `src/lib/gjorNaa.ts` samler frister som haster, «Kan gi krav?» og viktige signaler i én liste: det som kan gi tapt krav først. Fristmotoren er uendret, men hver frist har nå `slag`. Datoer inne i setninger oversettes. Tester i `test/gjorNaa.test.ts`, skjermbilder `pc-16-gjor-naa.jpg` og `mobil-10-gjor-naa.jpg`.
 - 2027-01-02: Steg 22 ferdig. Fanen «Byggemøter» på Kontrakt-siden (`src/views/Byggemoter.tsx`, `src/lib/byggemote.ts`): møte med dato, når referatet kom og notat; «Gått gjennom – alt stemmer» eller «Innsigelse er sendt»; punkter i referatet med «Lag sak» (saken regnes som oppdaget på møtedagen, så varslingsfristen løper derfra) og «Innsigelse» med hva som er feil. Fristen for å gå gjennom referatet er kontraktens egen varslingsfrist, og kommer i fristmotoren (`slag: "referat"`), «Gjør dette nå», fristoversikten og fristvarslene i `paaminnelse` (ikke deployet). Nye tabeller `byggemoter` og `byggemote_punkter` i 0087 (ikke kjørt), holdt innenfor bedriften, og punkter kan bare kobles til saker på samme kontrakt. Fanene brytes over to linjer på mobil. Tester i `test/byggemote.test.ts`, `fristvarsel.test.ts` og `database.test.ts`, tekster i en/pl/lt, demodata med tre møter. Skjermbilder `pc-17-byggemoter.jpg` og `mobil-11-byggemoter.jpg`. Ukestatus-e-posten tar ikke med referatfristene ennå.
+
+- 2027-01-02 (kveld): Steg 24 ferdig. Saken kan merkes «gjøres på regning» (`ns_saker.regning`), og leder/prosjektleder lager én oppgave per uke av timene på saken (`src/lib/regning.ts`, `regningPdf.ts`, `src/views/Regning.tsx`, tabell `regningsoppgaver` i 0087, ikke kjørt): materiell, timepris, påslag, PDF med plass til kvittering, «Marker som sendt» (låser linjene), og godkjenning eller innsigelse. Timer ført etter sending kommer på en ny oppgave for samme uke, og timer som er rettet etterpå, gir beskjed. Fristmotoren tar imot frister utenfra (`egne`): send oppgaven innen onsdag uka etter (vår egen frist), svar på innsigelser innen 7 dager. Gjelder også push og ukestatus. Regler fra CMS Kluge: ukentlig (NS 8405 pkt. 31.4, NS 8406 pkt. 23.4, NS 8407 pkt. 30.3.1) og 14 dagers kontroll; for 8415–8417 vises ikke punkt. Rettet underveis: «Kan gi krav?» foreslo timer som alt var ført på en sak, ukestatusen manglet fristene for byggemøtereferat, og innholdet i åpne rader gikk utenfor kortet på mobil. Tester i `test/regning.test.ts` og `database.test.ts`. Skjermbilder `pc-18-regning.jpg`, `mobil-12-regning.jpg`, eksempel `eksempel-ukeoppgave.pdf`.
 
 ## Før salgsversjonen kan tas i bruk med Kontrakt
 

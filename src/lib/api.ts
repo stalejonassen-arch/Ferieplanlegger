@@ -222,6 +222,9 @@ export interface Api {
   /** Punkt i referatet. Returnerer id. */
   lagrePunkt(p: import("./byggemote").NyttPunkt): Promise<string>;
   slettPunkt(id: string): Promise<void>;
+  /** Ukeoppgave for regningsarbeid (leder og prosjektleder). En sendt oppgave kan bare få svar. Returnerer id. */
+  lagreRegning(o: import("./regning").NyRegningsoppgave): Promise<string>;
+  slettRegning(id: string): Promise<void>;
   /** NS-sak: alle ansatte kan melde, leder og prosjektleder følger opp. Returnerer id. */
   lagreNsSak(s: import("./ns").NySak): Promise<string>;
   slettNsSak(id: string): Promise<void>;
@@ -380,7 +383,7 @@ function supabaseApi(sb: SupabaseClient): Api {
     async loggUt() { await sb.auth.signOut(); },
     async hent() {
       const fraDato = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10);
-      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, kontrakter, kFrister, nsSaker, nsVarsler, nsAvvist, kFremdrift, moter, motePunkter] = await Promise.all([
+      const [avdelinger, ansatte, ferieaar, soknader, kunder, prosjekter, timer, avvik, bilder, dagbok, tillegg, bedrift, rapporter, lest, personrapp, salgKat, stempling, fravaer, ordrer, fakt, utstyr, kompetanse, omsetning, kampanjer, oppgaver, leveranser, materialer, sjekklister, sjaer, bestillinger, reklamasjoner, service, sjMaler, befaringer, overst, kontrakter, kFrister, nsSaker, nsVarsler, nsAvvist, kFremdrift, moter, motePunkter, regning] = await Promise.all([
         sb.from("avdelinger").select("*").order("rekkefolge"),
         sb.from("ansatte").select("*"),
         sb.from("ferieaar").select("*"),
@@ -426,6 +429,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         alle(() => sb.from("kontrakt_fremdrift").select("id, kontrakt_id, dato, prosent, merknad, registrert_av").order("dato").order("id"), 50000),
         alle(() => sb.from("byggemoter").select("*").order("dato").order("id"), 20000),
         alle(() => sb.from("byggemote_punkter").select("*").order("opprettet").order("id"), 50000),
+        alle(() => sb.from("regningsoppgaver").select("*").order("uke").order("id"), 20000),
       ]);
       const b0 = (bedrift.data as any[])?.[0] ?? {};
       return {
@@ -469,6 +473,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         nsForslagAvvist: nsAvvist.error ? [] : (nsAvvist.data as NonNullable<Data["nsForslagAvvist"]>),
         kontraktFremdrift: kFremdrift.error ? [] : (kFremdrift.data as any[]).map((f) => ({ ...f, prosent: Number(f.prosent) })),
         byggemoter: moter.error ? [] : (moter.data as import("./byggemote").Byggemote[]),
+        regningsoppgaver: regning.error ? [] : (regning.data as import("./regning").Regningsoppgave[]).map((o) => ({ ...o, timepris: o.timepris == null ? null : Number(o.timepris), paaslag: Number(o.paaslag) })),
         motePunkter: motePunkter.error ? [] : (motePunkter.data as import("./byggemote").MotePunkt[]),
         overstyringer: overst.error ? [] : (overst.data as any[]).map((o) => ({ ...o, normal: o.normal == null ? null : Number(o.normal), ot50: o.ot50 == null ? null : Number(o.ot50), ot100: o.ot100 == null ? null : Number(o.ot100), lunsjtrekk: o.lunsjtrekk == null ? null : Number(o.lunsjtrekk) })),
         sja: sjaer.error ? [] : sjaer.data,
@@ -529,6 +534,7 @@ function supabaseApi(sb: SupabaseClient): Api {
         .on("postgres_changes", { event: "*", schema: "public", table: "kontrakt_fremdrift" }, snart)
         .on("postgres_changes", { event: "*", schema: "public", table: "byggemoter" }, snart)
         .on("postgres_changes", { event: "*", schema: "public", table: "byggemote_punkter" }, snart)
+        .on("postgres_changes", { event: "*", schema: "public", table: "regningsoppgaver" }, snart)
         .subscribe();
       return () => { sb.removeChannel(ch); sb.removeChannel(kch); };
     },
@@ -627,6 +633,13 @@ function supabaseApi(sb: SupabaseClient): Api {
       const r = id ? await sb.from("byggemote_punkter").update(rad).eq("id", id).select("id").single() : await sb.from("byggemote_punkter").insert(rad).select("id").single();
       return (ok(r) as { id: string }).id;
     },
+    async lagreRegning(x) {
+      const { id, ...rad } = x as typeof x & Record<string, unknown>;
+      for (const k of ["bedrift_id", "opprettet_av", "opprettet"]) delete (rad as Record<string, unknown>)[k];
+      const r = id ? await sb.from("regningsoppgaver").update(rad).eq("id", id).select("id").single() : await sb.from("regningsoppgaver").insert(rad).select("id").single();
+      return (ok(r) as { id: string }).id;
+    },
+    async slettRegning(id) { ok(await sb.from("regningsoppgaver").delete().eq("id", id)); },
     async slettPunkt(id) { ok(await sb.from("byggemote_punkter").delete().eq("id", id)); },
     async lagreNsSak(x) {
       const { id, ...rad } = x as typeof x & Record<string, unknown>;

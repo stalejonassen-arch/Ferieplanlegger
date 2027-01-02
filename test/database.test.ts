@@ -703,6 +703,37 @@ describe("Kontrakt mellom bedrifter", () => {
     const [s2] = await as<any>(ANNEN, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'mengde', 'Sak') returning nr", [k2.id, p2.id]);
     expect(Number(s2.nr)).toBe(1);
   });
+  it("ukeoppgaver for regningsarbeid: bare leder og prosjektleder, innenfor bedriften, og låst når de er sendt", async () => {
+    const ANNEN = "leder@annen.no", linje = JSON.stringify([{ time_id: "x", dato: "2031-02-04", navn: "Jim", timer: 4, beskrivelse: "Svill" }]);
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Regning-prosjekt') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    const [s] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel, regning) values ($1, $2, 0, 'irregulaer', 'På regning', true) returning id, regning", [k.id, p.id]);
+    expect(s.regning).toBe(true);
+    const ny = "insert into public.regningsoppgaver (sak_id, uke, linjer, timepris, sendt) values ($1, $2, $3::jsonb, 690, $4) returning id, opprettet_av";
+    // Uka må være en mandag, og en tom oppgave kan ikke sendes
+    await expect(as(STALE, ny, [s.id, "2031-02-04", "[]", null])).rejects.toThrow();
+    await expect(as(STALE, ny, [s.id, "2031-02-03", "[]", "2031-02-10"])).rejects.toThrow();
+    const [u] = await as<any>(STALE, ny, [s.id, "2031-02-03", "[]", null]);
+    expect(u.opprettet_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+    // Bare ett utkast per uke, men flere sendte (timer ført etterpå)
+    await expect(as(STALE, ny, [s.id, "2031-02-03", "[]", null])).rejects.toThrow();
+    await as(STALE, "update public.regningsoppgaver set linjer = $2::jsonb, sendt = '2031-02-10' where id = $1", [u.id, linje]);
+    const [u2] = await as<any>(STALE, ny, [s.id, "2031-02-03", linje, "2031-02-12"]);
+    // Sendt: bare svaret kan endres, og den kan ikke slettes
+    await expect(as(STALE, "update public.regningsoppgaver set timepris = 1 where id = $1", [u.id])).rejects.toThrow(/kan ikke endres/);
+    await expect(as(STALE, "update public.regningsoppgaver set sendt = null where id = $1", [u.id])).rejects.toThrow(/kan ikke endres/);
+    await expect(as(STALE, "update public.regningsoppgaver set svar = 'godkjent' where id = $1", [u.id])).rejects.toThrow();
+    await as(STALE, "update public.regningsoppgaver set svar = 'godkjent', svar_dato = '2031-02-11', svar_tekst = 'Eva' where id = $1", [u.id]);
+    await as(STALE, "delete from public.regningsoppgaver where id = $1", [u.id]);
+    expect(await as(STALE, "select svar from public.regningsoppgaver where id in ($1, $2) order by sendt", [u.id, u2.id])).toEqual([{ svar: "godkjent" }, { svar: null }]);
+    // Snekkeren ser ikke prisene og kan ikke føre; en annen bedrift ser og endrer ingenting
+    expect(await as(JIM, "select id from public.regningsoppgaver")).toHaveLength(0);
+    await expect(as(JIM, ny, [s.id, "2031-02-10", "[]", null])).rejects.toThrow();
+    expect(await as(ANNEN, "select id from public.regningsoppgaver")).toHaveLength(0);
+    await expect(as(ANNEN, ny, [s.id, "2031-02-10", "[]", null])).rejects.toThrow();
+    await as(ANNEN, "update public.regningsoppgaver set avklart = '2031-02-12' where id = $1", [u2.id]);
+    expect((await as<any>(STALE, "select avklart from public.regningsoppgaver where id = $1", [u2.id]))[0].avklart).toBeNull();
+  });
   it("byggemøter og referatpunkter holdes innenfor bedriften, og punkter kobles bare til saker på samme kontrakt", async () => {
     const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Møte-prosjekt') returning id");
     const [p2] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Annet møte-prosjekt') returning id");

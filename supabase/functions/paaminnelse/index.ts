@@ -12,6 +12,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { fristTekst, fristvarsler, kontraktPaa, type Fristpush } from "../../../src/lib/fristvarsel.ts";
+import { regningFrister } from "../../../src/lib/regning.ts";
 import { ukeOppsummering, ukenr, ukestatus, ukestatusEpost } from "../../../src/lib/ukestatus.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -96,7 +97,14 @@ async function fristJobb(test: boolean): Promise<Response> {
   ]);
   const sid = (saker.data ?? []).map((s) => s.id);
   const varsler = sid.length ? (await sb.from("ns_varsler").select("*").in("sak_id", sid)).data ?? [] : [];
+  // Regningsarbeid: ukeoppgaver som ikke er sendt, og innsigelser uten svar
+  const rid = (saker.data ?? []).filter((s) => s.regning).map((s) => s.id);
+  const [rTimer, rOppg] = rid.length ? await Promise.all([
+    alle((f, t) => sb.from("timer").select("id, sak_id, ansatt_id, dato, timer, beskrivelse").in("sak_id", rid).order("id").range(f, t)),
+    alle((f, t) => sb.from("regningsoppgaver").select("*").in("sak_id", rid).order("id").range(f, t)),
+  ]) : [[], []];
   const liste = fristvarsler({
+    egne: regningFrister({ saker: saker.data ?? [], timer: rTimer, oppgaver: rOppg }, idag),
     kontrakter: kontrakter.map((k) => ({ ...k, varsel_dager: Number(k.varsel_dager) })),
     saker: saker.data ?? [], varsler, kfrister: kfrister.data ?? [], ansatte: ansatte.data ?? [], prosjekter: prosjekter.data ?? [],
     moter: moter.error ? [] : moter.data ?? [],
@@ -151,7 +159,7 @@ async function ukeJobb(test: boolean): Promise<Response> {
     if (error) return Response.json({ idag, sendt: 0, grunn: "tabellene for Kontrakt finnes ikke (migrering 0087 er ikke kjørt)" });
     if (!kontrakter?.length) continue;
     const kid = kontrakter.map((k) => k.id), pid = kontrakter.map((k) => k.prosjekt_id);
-    const [saker, kfrister, prosjekter, ansatte, tillegg, timer, ordrer, dagbok, avvik, avvist, fremdrift] = await Promise.all([
+    const [saker, kfrister, prosjekter, ansatte, tillegg, timer, ordrer, dagbok, avvik, avvist, fremdrift, moter] = await Promise.all([
       sb.from("ns_saker").select("*").in("kontrakt_id", kid),
       sb.from("kontrakt_frister").select("*").in("kontrakt_id", kid),
       sb.from("prosjekter").select("id, navn, aktiv, estimert_timer, visma_kalkyle_timer").in("id", pid),
@@ -163,10 +171,14 @@ async function ukeJobb(test: boolean): Promise<Response> {
       sb.from("avvik").select("id, prosjekt_id, meldt_av, tittel, beskrivelse, opprettet").in("prosjekt_id", pid).gte("opprettet", fra30),
       sb.from("ns_forslag_avvist").select("kontrakt_id, kilde, kilde_id").in("kontrakt_id", kid),
       sb.from("kontrakt_fremdrift").select("id, kontrakt_id, dato, prosent, merknad, registrert_av").in("kontrakt_id", kid),
+      sb.from("byggemoter").select("id, kontrakt_id, nr, tittel, dato, referat_mottatt, gjennomgatt, innsigelse_sendt").in("kontrakt_id", kid),
     ]);
     const sid = (saker.data ?? []).map((s) => s.id);
     const varsler = sid.length ? (await sb.from("ns_varsler").select("*").in("sak_id", sid)).data ?? [] : [];
+    const rid = (saker.data ?? []).filter((s) => s.regning).map((s) => s.id);
+    const oppgaver = rid.length ? await alle((f, t) => sb.from("regningsoppgaver").select("*").in("sak_id", rid).order("id").range(f, t)) : [];
     const liste = ukestatus({
+      moter: moter.data ?? [], egne: regningFrister({ saker: saker.data ?? [], timer: timer.map((t) => ({ ...t, beskrivelse: t.beskrivelse ?? "" })), oppgaver }, idag),
       kontrakter: kontrakter.map((k) => ({ ...k, varsel_dager: Number(k.varsel_dager), kontraktssum: k.kontraktssum == null ? null : Number(k.kontraktssum), dagmulkt_promille: k.dagmulkt_promille == null ? null : Number(k.dagmulkt_promille), fakturert_hittil: k.fakturert_hittil == null ? null : Number(k.fakturert_hittil) })),
       saker: (saker.data ?? []).map((s) => ({ ...s, belop: s.belop == null ? null : Number(s.belop) })), varsler, kfrister: kfrister.data ?? [],
       prosjekter: prosjekter.data ?? [], tillegg: (tillegg.data ?? []).map((t) => ({ ...t, pris: t.pris == null ? null : Number(t.pris), timer: t.timer == null ? null : Number(t.timer) })),

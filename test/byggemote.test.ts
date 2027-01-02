@@ -98,7 +98,7 @@ describe("byggemøter i demoen", () => {
     await api.lagrePunkt({ id: pk.id, mote_id: pk.mote_id, tekst: pk.tekst, sak_id: sakId });
     const d2 = await api.hent();
     expect(d2.motePunkter!.find((x) => x.id === "bp3")!.sak_id).toBe(sakId);
-    expect(d2.nsSaker!.find((s) => s.id === sakId)).toMatchObject({ nr: 4, prosjekt_id: "p4", type: "endring" });
+    expect(d2.nsSaker!.find((s) => s.id === sakId)).toMatchObject({ nr: 5, prosjekt_id: "p4", type: "endring" });
     // Nytt møte får neste nummer; referatet kan ikke komme før møtet
     const id = await api.lagreMote({ kontrakt_id: "kt1", dato: idag() });
     expect((await api.hent()).byggemoter!.find((x) => x.id === id)!.nr).toBe(4);

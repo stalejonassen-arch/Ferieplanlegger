@@ -3,7 +3,7 @@
 // signaler fra økonomien og «Kan gi krav?»-forslag som ikke er behandlet.
 // Brukes av `supabase/functions/paaminnelse` (?jobb=ukestatus) og av appen (forhåndsvisning).
 // Filen importeres også av Deno, så importene må ha filendelse og ingen avhengigheter.
-import { frister, leggTil, type Frist, type KontraktFrist, type NsKontrakt, type NsSak, type NsVarsel, type RegTillegg } from "./ns.ts";
+import { frister, leggTil, type EgenFrist, type Frist, type KontraktFrist, type Mote, type NsKontrakt, type NsSak, type NsVarsel, type RegTillegg } from "./ns.ts";
 import { kontraktOkonomi, type OkonomiOrdre, type Signal } from "./kontraktOkonomi.ts";
 import { kravForslag, type ForslagKilde } from "./kravForslag.ts";
 import type { Fremdrift } from "./prognose.ts";
@@ -40,6 +40,7 @@ export function ukestatus(x: {
   avvik: { id: string; prosjekt_id: string | null; meldt_av: string; tittel: string; beskrivelse: string; opprettet: string }[];
   avvist: { kontrakt_id: string; kilde: ForslagKilde; kilde_id: string }[];
   fremdrift?: Fremdrift[]; timepris?: number | null;
+  moter?: (Mote & { kontrakt_id: string })[]; egne?: EgenFrist[];
 }, idag: string): UkeProsjekt[] {
   const uke = leggTil(idag, 7);
   const ut: UkeProsjekt[] = [];
@@ -47,7 +48,7 @@ export function ukestatus(x: {
     const p = x.prosjekter.find((y) => y.id === k.prosjekt_id);
     if (!p || !p.aktiv) continue;
     const saker = x.saker.filter((s) => s.kontrakt_id === k.id);
-    const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag)
+    const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id), (x.egne ?? []).filter((f) => f.kontrakt_id === k.id))
       .filter((f) => f.niva === "over" || f.dato <= uke)
       .sort((a, b) => a.dato.localeCompare(b.dato));
     const o = kontraktOkonomi(k, { prosjekt: p, saker: x.saker, tillegg: x.tillegg, timer: x.timer, ordrer: x.ordrer, egetKundenr: x.egetKundenr, kalkyle: kalk(p), fremdrift: x.fremdrift, timepris: x.timepris }, idag);

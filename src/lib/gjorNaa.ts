@@ -38,6 +38,8 @@ function fraFrist(f: Frist, standard: Standard, tittel: string): Pick<Gjoremal, 
     case "soksmaal": return { tittel: `Frist for søksmål: «${tittel}»`, knapp: "Åpne saken", hvorfor: "Dere er ikke enige om kravet. Snakk med advokat." };
     case "referat": return { tittel: f.hva, knapp: "Se møtet", hvorfor: over ? "Fristen er gått ut. Les referatet og si fra med en gang hvis noe er feil." : "Står det noe feil i referatet, må dere si fra før fristen." };
     case "sluttoppstilling": return { tittel: "Send sluttoppstillingen", knapp: "Se sluttoppgjøret", hvorfor: "Krav som ikke er med, kan gå tapt." };
+    case "regning": return { tittel: `Send ukeoppgaven for uke ${f.uke}: «${tittel}»`, knapp: "Lag ukeoppgaven", hvorfor: over ? "Den skulle vært sendt. Uten ukeoppgaver kan dere få mindre betalt for regningsarbeidet." : `Regningsarbeid skal dokumenteres til ${mp} hver uke.` };
+    case "regningsvar": return { tittel: `Svar på innsigelsen mot uke ${f.uke}: «${tittel}»`, knapp: "Åpne saken", hvorfor: `Innvendingene fra ${mp} må besvares eller avklares.` };
     default: return { tittel: f.hva, knapp: "Se kontrakten", hvorfor: "Frist i kontrakten." };
   }
 }
@@ -53,7 +55,7 @@ export function gjorNaa(x: {
   for (const f of x.frister) {
     if (f.niva === "ok") continue;
     ut.push({
-      id: `${f.slag}:${f.sak_id ?? f.mote_id ?? f.hva}`, ...fraFrist(f, x.standard, x.saker.find((s) => s.id === f.sak_id)?.tittel ?? ""),
+      id: `${f.slag}:${f.sak_id ?? f.mote_id ?? f.hva}${f.uke ? `:${f.dato}` : ""}`, ...fraFrist(f, x.standard, x.saker.find((s) => s.id === f.sak_id)?.tittel ?? ""),
       niva: f.niva, dato: f.dato, tap: f.preklusiv,
       mal: f.sak_id ? { sak: f.sak_id } : { fane: f.slag === "sluttoppstilling" ? "okonomi" : f.slag === "referat" ? "moter" : "kontrakt" },
     });

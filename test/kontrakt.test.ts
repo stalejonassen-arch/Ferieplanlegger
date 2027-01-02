@@ -16,7 +16,7 @@ describe("ByggLogg Kontrakt i demoen", () => {
     const k = d.kontrakter!.find((x) => x.prosjekt_id === "p4")!;
     expect(k.standard).toBe("8405");
     const saker = d.nsSaker!.filter((s) => s.kontrakt_id === k.id);
-    expect(saker.map((s) => s.nr).sort()).toEqual([1, 2, 3]);
+    expect(saker.map((s) => s.nr).sort()).toEqual([1, 2, 3, 4]);
     expect(d.tillegg.find((t) => t.sak_id === "ns3")?.pris).toBe(148000);
     const f = frister(k, saker, d.nsVarsler!, d.kontraktFrister!.filter((x) => x.kontrakt_id === k.id), idag());
     // Sak 1 er ikke varslet, sak 2 venter på svar og er passert, sak 3 er avklart og gir ingen frist
@@ -31,7 +31,7 @@ describe("ByggLogg Kontrakt i demoen", () => {
     const api = await innlogget("ola@demo.no");
     const id = await api.lagreNsSak({ kontrakt_id: "kt1", type: "plunder_heft", tittel: "Andre fag i veien på stillaset" });
     const s = (await api.hent()).nsSaker!.find((x) => x.id === id)!;
-    expect(s.nr).toBe(4);
+    expect(s.nr).toBe(5);
     expect(s.prosjekt_id).toBe("p4");
     expect(s.meldt_av).toBe("mads");
     expect(s.status).toBe("ny");

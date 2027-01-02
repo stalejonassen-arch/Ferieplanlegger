@@ -61,7 +61,7 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
   const alleDeler: [Del, string, number | null][] = [
     ["oversikt", "Oversikt", null],
     // NS-kontrakt: alle ser den når den finnes, leder og prosjektleder kan registrere den
-    ...(harKontrakt || planlegger ? [["kontrakt", "Kontrakt", presserendeFrister(d, p.id, idag) || null] as [Del, string, number | null]] : []),
+    ...(harKontrakt || planlegger ? [["kontrakt", "Kontrakt", presserendeFrister(d, p.id, idag, planlegger) || null] as [Del, string, number | null]] : []),
     ["befaring", "Befaring", (d.befaringer ?? []).filter((b) => b.prosjekt_id === p.id && b.status === "apen").length || null],
     ["plan", "Plan", (d.oppgaver ?? []).filter((o) => o.prosjekt_id === p.id && o.status !== "ferdig").length || null],
     ["materiell", "Materiell", (d.leveranser ?? []).filter((l) => l.prosjekt_id === p.id && l.status !== "levert").length || null],

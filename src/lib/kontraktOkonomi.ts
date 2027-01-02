@@ -119,7 +119,7 @@ export function kontraktOkonomi(
   const gamle = tl.filter((t) => t.status === "utkast" && t.opprettet && t.opprettet.slice(0, 10) <= leggTil(idag, -VENTE_DAGER));
   if (gamle.length)
     signaler.push({ niva: "middels", hva: gamle.length === 1 ? `1 tillegg har ventet på byggherren i over ${VENTE_DAGER} dager` : `${gamle.length} tillegg har ventet på byggherren i over ${VENTE_DAGER} dager`, detalj: `${kr(gamle.reduce((n, t) => n + pris(t), 0))} som ikke er godkjent.`, sak_id: gamle[0]!.sak_id ?? undefined });
-  const utenBelop = saker.filter((s) => (s.status === "varslet" || s.status === "krav") && s.belop == null && !(s.dager ?? 0) && s.type !== "annet"
+  const utenBelop = saker.filter((s) => (s.status === "varslet" || s.status === "krav") && s.belop == null && !s.regning && !(s.dager ?? 0) && s.type !== "annet"
     && !tl.some((t) => t.sak_id === s.id && pris(t) > 0));
   if (utenBelop.length)
     signaler.push({ niva: "middels", hva: utenBelop.length === 1 ? `Sak ${utenBelop[0]!.nr} er varslet uten beløp` : `${utenBelop.length} varslede saker mangler beløp`, detalj: "Uten beløp er kravet vanskelig å følge opp i sluttoppgjøret.", sak_id: utenBelop[0]!.id });

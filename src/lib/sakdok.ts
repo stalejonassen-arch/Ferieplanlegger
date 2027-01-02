@@ -35,7 +35,7 @@ export function sakdok(s: NsSak, x: {
   const tillegg = x.tillegg.filter((t) => t.sak_id === s.id);
   const mangler = [
     s.type !== "endring" && !varsler.some((v) => v.retning === "ut") ? "Ingen skriftlig varsling er registrert som sendt." : "",
-    s.belop == null && !(s.dager ?? 0) && !tillegg.some((t) => t.pris) ? "Kravet er ikke tallfestet, verken i kroner eller dager." : "",
+    s.belop == null && !s.regning && !(s.dager ?? 0) && !tillegg.some((t) => t.pris) ? "Kravet er ikke tallfestet, verken i kroner eller dager." : "",
     !timer.length ? "Ingen timer er ført på saken." : "",
     !x.antallBilder ? "Ingen bilder er knyttet til saken." : "",
     !dagbok.length ? "Ingen dagbok for dagene saken gjelder." : "",

@@ -21,6 +21,8 @@ import { usePlanlegger } from "./Plan";
 import { Bilder } from "./Bilder";
 import { SakTillegg } from "./Endringsregister";
 import { SakTimer } from "./SakTimer";
+import { RegningDel } from "./Regning";
+import { regningFrister } from "../lib/regning";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
 const klokke = (iso: string) => new Date(iso).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
@@ -42,7 +44,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
   const navn = (id: string | null) => (id ? d.ansatte.find((a) => a.id === id)?.navn ?? "" : "");
   const varsler = (d.nsVarsler ?? []).filter((v) => v.sak_id === s.id);
   const pkt = punkt(k.standard, s.type);
-  const fristene = frister({ ...k, sluttoppstilling_sendt: idag }, [s], varsler, [], idag);
+  const fristene = frister({ ...k, sluttoppstilling_sendt: idag }, [s], varsler, [], idag, [], planlegger ? regningFrister({ saker: [s], timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag) : []);
   const hist = historikk(s, varsler, navn).map((h) => ({ ...h, hva: mot(h.hva, k.standard) }));
   const bilder = d.bilder.filter((b) => b.sak_id === s.id);
   return (
@@ -77,6 +79,7 @@ export function SakSide({ k, s, tilbake }: { k: NsKontrakt; s: NsSak; tilbake: (
         )}
       </section>
       {planlegger && <Oppfolging key={`${s.status}|${s.ansvarlig_id}|${s.belop}|${s.dager}`} s={s} />}
+      <RegningDel k={k} s={s} />
       <SakTimer k={k} s={s} />
       {planlegger && <Varsler k={k} s={s} varsler={varsler} />}
       {planlegger && <SakTillegg k={k} sakId={s.id} />}

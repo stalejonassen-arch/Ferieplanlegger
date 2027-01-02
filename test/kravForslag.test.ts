@@ -59,6 +59,12 @@ describe("kravForslag", () => {
     expect(ut.map((f) => f.kilde_id)).toEqual(["d4"]);
   });
 
+  it("foreslår ikke timer som alt er ført på en sak", () => {
+    const t = { id: "t1", prosjekt_id: k.prosjekt_id, ansatt_id: "a", dato: "2026-12-17", beskrivelse: "Ventet på tegninger" };
+    expect(kravForslag(k, { ...tom, timer: [t] }, idag)).toHaveLength(1);
+    expect(kravForslag(k, { ...tom, timer: [{ ...t, sak_id: "s1" }] }, idag)).toHaveLength(0);
+  });
+
   it("lager tittel og beskrivelse til saken, koblet til dagboken", () => {
     const [f] = kravForslag(k, { ...tom, dagbok: [db("d1", "2026-12-18", "Montert kledning.", "Ventet over 3 timer på at stillaset på gavlen ble flyttet.")] }, idag);
     const s = sakFraForslag(f!);

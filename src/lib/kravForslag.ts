@@ -70,7 +70,7 @@ export function kravForslag(
   x: {
     dagbok: { id: string; prosjekt_id: string; ansatt_id: string; dato: string; tekst: string; hindringer: string }[];
     avvik: { id: string; prosjekt_id: string | null; meldt_av: string; tittel: string; beskrivelse: string; opprettet: string; status?: string }[];
-    timer: { id: string; prosjekt_id: string | null; ansatt_id: string; dato: string; beskrivelse: string }[];
+    timer: { id: string; prosjekt_id: string | null; ansatt_id: string; dato: string; beskrivelse: string; sak_id?: string | null }[];
     saker: Pick<NsSak, "kontrakt_id" | "dagbok_id" | "avvik_id">[];
     avvist: { kontrakt_id: string; kilde: ForslagKilde; kilde_id: string }[];
   },
@@ -93,10 +93,10 @@ export function kravForslag(
     legg("dagbok", d.id, d.dato, d.ansatt_id, [d.hindringer, d.tekst].map((s) => s.trim()).filter(Boolean).join("\n"));
   for (const a of x.avvik) if (a.prosjekt_id === k.prosjekt_id)
     legg("avvik", a.id, a.opprettet.slice(0, 10), a.meldt_av, [a.tittel, a.beskrivelse].map((s) => s.trim()).filter(Boolean).join("\n"));
-  // Timer: samme tekst samme dag fra flere på laget teller én gang
+  // Timer: samme tekst samme dag fra flere på laget teller én gang. Timer som alt er ført på en sak, er meldt
   const sett = new Set<string>();
   for (const t of x.timer) {
-    if (t.prosjekt_id !== k.prosjekt_id || !t.beskrivelse.trim()) continue;
+    if (t.prosjekt_id !== k.prosjekt_id || t.sak_id || !t.beskrivelse.trim()) continue;
     const nokkel = `${t.dato}:${t.beskrivelse.trim().toLowerCase()}`;
     if (sett.has(nokkel)) continue;
     sett.add(nokkel);

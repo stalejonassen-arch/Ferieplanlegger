@@ -68,16 +68,18 @@ export function epostHolder(std: Standard, avtalt: boolean): boolean {
 export type Kontrakt = { id: string; standard: Standard; overtakelse: string | null; sluttfrist: string | null; varsel_dager: number;
   /** Når sluttoppstillingen ble sendt byggherren. Bare denne fjerner fristen – et forbehold på en enkeltsak gjør det ikke. */
   sluttoppstilling_sendt?: string | null };
-export type Sak = { id: string; nr: number; type: SakType; tittel: string; oppdaget: string; status: SakStatus };
+export type Sak = { id: string; nr: number; type: SakType; tittel: string; oppdaget: string; status: SakStatus; /** Arbeidet gjøres på regning: ukeoppgaver til byggherren (regning.ts) */ regning?: boolean };
 export type Varsel = { sak_id: string; retning: "ut" | "inn"; type: "varsel" | "krav" | "svar" | "innsigelse" | "forbehold"; sendt: string | null; svar_tid: string | null };
 export type KFrist = { id: string; type: string; tittel: string; dato: string; dagmulkt: boolean; ferdig: boolean };
 /** Byggemøte (byggemote.ts): er referatet kommet og ikke gått gjennom, gir det en frist for innsigelser */
 export type Mote = { id: string; nr: number; tittel: string; dato: string; referat_mottatt: string | null; gjennomgatt: string | null; innsigelse_sendt: string | null };
 
 export type Niva = "over" | "idag" | "snart" | "ok";
-export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; mote_id?: string; preklusiv: boolean; hvem: "prosjektleder" | "daglig_leder"; slag: FristSlag };
+export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; mote_id?: string; preklusiv: boolean; hvem: "prosjektleder" | "daglig_leder"; slag: FristSlag; /** Uka en ukeoppgave gjelder */ uke?: number };
+/** Frist regnet ut et annet sted (regning.ts), som fristmotoren sorterer og purrer på */
+export type EgenFrist = Omit<Frist, "niva" | "hvem"> & { kontrakt_id: string };
 /** Hva fristen gjelder, så skjermen kan si det på vanlig norsk (gjorNaa.ts) */
-export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling" | "referat";
+export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling" | "referat" | "regning" | "regningsvar";
 
 const dag = (iso: string) => iso.slice(0, 10);
 export function leggTil(iso: string, dager: number): string {
@@ -118,12 +120,13 @@ export const SVAR_DAGER = 7;
 
 /** Alle åpne frister for en kontrakt, sortert med det mest presserende først.
  *  Purring: er en frist passert, går den også til daglig leder. */
-export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: KFrist[], idag: string, moter: Mote[] = []): Frist[] {
+export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: KFrist[], idag: string, moter: Mote[] = [], egne: EgenFrist[] = []): Frist[] {
   const ut: Frist[] = [];
   const legg = (f: Omit<Frist, "niva" | "hvem">) => {
     const n = niva(f.dato, idag);
     ut.push({ ...f, niva: n, hvem: n === "over" ? "daglig_leder" : "prosjektleder" });
   };
+  for (const { kontrakt_id: _k, ...f } of egne) legg(f);
   const mp = motpart(k.standard);
   for (const s of saker) {
     if (s.status === "lukket" || s.status === "avklart") continue;
@@ -140,9 +143,10 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
     // Venter vi på svar fra byggherren? Følg opp etter en uke.
     const sisteUt = v.filter((x) => x.retning === "ut").map((x) => x.sendt!).sort().pop();
     const fattSvar = v.some((x) => x.retning === "inn" || x.svar_tid);
+    // På regning er det ukeoppgavene som er kravet (regning.ts).
     // Varslet (eller fått endringsordre), men kravet er ikke tallfestet og sendt
     const sendtKrav = v.some((x) => x.retning === "ut" && x.type === "krav");
-    if (!sendtKrav && (s.status === "ny" || s.status === "varslet") && (sendtVarsel || s.type === "endring")) {
+    if (!sendtKrav && !s.regning && (s.status === "ny" || s.status === "varslet") && (sendtVarsel || s.type === "endring")) {
       const fra = s.type === "endring" && !sendtVarsel ? s.oppdaget : v.filter((x) => x.retning === "ut" && x.type === "varsel").map((x) => x.sendt!).sort()[0]!;
       legg({ slag: "krav", hva: `Send spesifisert krav (sak ${s.nr})`, dato: leggTil(fra, KRAV_DAGER), sak_id: s.id, preklusiv: false });
     }
@@ -217,7 +221,7 @@ export interface NsVarsel extends Varsel {
 
 export type NyKontrakt = Partial<Omit<NsKontrakt, "id" | "opprettet_av" | "opprettet" | "oppdatert">> & { id?: string; prosjekt_id: string; standard: Standard };
 export type NyKontraktFrist = Partial<Omit<KontraktFrist, "id">> & { id?: string; kontrakt_id: string; tittel: string; dato: string };
-export type NySak = Partial<Pick<NsSak, "beskrivelse" | "ansvarlig_id" | "avvik_id" | "dagbok_id" | "status" | "belop" | "dager" | "oppdaget">> & { id?: string; kontrakt_id: string; type: SakType; tittel: string };
+export type NySak = Partial<Pick<NsSak, "beskrivelse" | "ansvarlig_id" | "avvik_id" | "dagbok_id" | "status" | "belop" | "dager" | "oppdaget" | "regning">> & { id?: string; kontrakt_id: string; type: SakType; tittel: string };
 export type NyttVarsel = Partial<Pick<NsVarsel, "tekst" | "sendt" | "sendt_til" | "lest" | "svar" | "svar_tid">> & { id?: string; sak_id: string; retning: NsVarsel["retning"]; type: VarselType };
 
 /** Status saken får når et varsel sendes ut (samme regel som vakten i databasen) */
@@ -561,14 +565,14 @@ export type OversiktFrist = Frist & { prosjekt_id: string; prosjekt: string; kon
  *  Avsluttede prosjekter tas ikke med. */
 export function fristoversikt(
   x: { kontrakter: (Kontrakt & { prosjekt_id: string })[]; saker: (Sak & { kontrakt_id: string })[]; varsler: Varsel[]; kfrister: (KFrist & { kontrakt_id: string })[];
-    prosjekter: { id: string; navn: string; aktiv: boolean }[]; moter?: (Mote & { kontrakt_id: string })[] },
+    prosjekter: { id: string; navn: string; aktiv: boolean }[]; moter?: (Mote & { kontrakt_id: string })[]; egne?: EgenFrist[] },
   idag: string, dager = 0,
 ): OversiktFrist[] {
   const ut: OversiktFrist[] = [];
   for (const k of x.kontrakter) {
     const p = x.prosjekter.find((y) => y.id === k.prosjekt_id);
     if (!p || !p.aktiv) continue;
-    const fs = frister(k, x.saker.filter((s) => s.kontrakt_id === k.id), x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id));
+    const fs = frister(k, x.saker.filter((s) => s.kontrakt_id === k.id), x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id), (x.egne ?? []).filter((f) => f.kontrakt_id === k.id));
     for (const f of fs) if (f.niva !== "ok" || f.dato <= leggTil(idag, dager)) ut.push({ ...f, prosjekt_id: p.id, prosjekt: p.navn, kontrakt_id: k.id });
   }
   const rang: Record<Niva, number> = { over: 0, idag: 1, snart: 2, ok: 3 };
