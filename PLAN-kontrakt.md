@@ -54,6 +54,8 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 Ståle 2. jan. 2027: arbeidet skal gå hele tiden. Kjøringen går tre ganger om dagen. Når alle stegene er krysset av, legger kjøringen selv til nye små og konkrete steg her (innenfor reglene over) og fortsetter. Valg som er Ståles går fortsatt under «Spørsmål til Ståle».
 - [x] 29. Kontrakt som egen side (uten prosjektkort og modulknapper), med «Gjør dette nå» øverst på vanlig norsk. «Følg opp» heter «Gjør nå», «Økonomi» heter «Penger og prognose».
 
+Grunnlaget til advokaten er skrevet (Claude-dokumentet «ByggLogg Kontrakt: gjennomgang hos advokat» hos Ståle, 2. jan. 2027): 12 spørsmål, fristtabell, punktnumre og brevtekster. Endres en regel eller brevtekst, skriv det i loggen så dokumentet kan rettes.
+
 Til advokaten, i tillegg til malene: teksten om regningsarbeid (ukeoppgaver, 14 dagers kontroll, og at oppgaven «vanligvis legges til grunn» når byggherren ikke innvender noe), 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse. Også: hvilket punkt i standardene som gjelder innsigelse mot møtereferat, og om fristen skal merkes som «kravet kan gå tapt» (nå er den ikke det, og vi bruker vår egen varslingsfrist).
 
 ## Spørsmål til Ståle
