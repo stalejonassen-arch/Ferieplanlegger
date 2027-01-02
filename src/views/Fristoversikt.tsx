@@ -9,12 +9,14 @@ import { NIVA_CHIP, NIVA_TEKST, fristoversikt } from "../lib/ns";
 import { firma } from "../lib/profil";
 import { timepris } from "../lib/faktura";
 import { regningFrister } from "../lib/regning";
+import { ueFrister } from "../lib/uekrav";
 import { ukenr, ukeOppsummering, ukestatus, ukestatusEpost } from "../lib/ukestatus";
 import { portefolje, portefoljeCsv } from "../lib/portefolje";
 import { lastNedCsv } from "../lib/lonn";
 import { useSmal } from "../lib/useSmal";
 
-const egne = (d: ReturnType<typeof useApp>["d"], idag: string) => regningFrister({ saker: d.nsSaker ?? [], timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag);
+const egne = (d: ReturnType<typeof useApp>["d"], idag: string) =>
+  [...regningFrister({ saker: d.nsSaker ?? [], timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag), ...ueFrister(d.kontrakter ?? [], d.ueKrav ?? [])];
 
 /** Antall frister som er passert på tvers av prosjektene (tallet på fanen) */
 export function passerteFrister(d: ReturnType<typeof useApp>["d"], idag: string): number {

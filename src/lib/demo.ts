@@ -11,6 +11,7 @@ import { mandag, varighet, type Time } from "./timer";
 import { STANDARD_KVOTER, type Utstyr } from "./utstyr";
 import { statusEtterVarsel, type KontraktFrist, type NsKontrakt, type NsSak, type NsVarsel } from "./ns";
 import type { Byggemote, MotePunkt } from "./byggemote";
+import type { UeKrav } from "./uekrav";
 import { mandagI, type Regningsoppgave } from "./regning";
 
 const y0 = new Date().getFullYear();
@@ -137,7 +138,7 @@ function startdata(): Data {
 const REGNING_UKER: [uke: number, dager: number[], hva: string][] = [[3, [1, 2], "Skiftet råteskadet svill, vest"], [2, [1, 3], "Ny vindsperre etter råteskade, vest"], [1, [1, 2, 3], "Lektet ut og rettet opp vegg, vest"]];
 /** Timene to og tre uker tilbake er alt ført på fasadejobben (tf…), forrige uke er ny */
 const regningTimeId = (u: number, i: number) => (u > 1 ? `tf${u - 1}${i}snekker2` : `treg${i}`);
-function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler" | "kontraktFremdrift" | "byggemoter" | "motePunkter" | "regningsoppgaver"> {
+function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler" | "kontraktFremdrift" | "byggemoter" | "motePunkter" | "regningsoppgaver" | "ueKrav"> {
   const idag = isoOf(new Date());
   const tid = (dager: number, kl = "09:00") => new Date(`${addDays(idag, dager)}T${kl}:00`).toISOString();
   const naa = new Date().toISOString();
@@ -181,6 +182,12 @@ function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker"
     return { id: `reg${u}`, sak_id: "ns4", uke, linjer: dager.map((i) => ({ time_id: regningTimeId(u, i), dato: addDays(uke, i), navn: "Henrik Vik", timer: 8, beskrivelse: hva })), materiell: [], timepris: 690, paaslag: 12, merknad: "",
       sendt: addDays(uke, 7), sendt_til: "eva.lie@demo.no", svar: null, svar_dato: null, svar_tekst: "", avklart: null, opprettet_av: "butikk2", opprettet: `${addDays(uke, 7)}T09:00:00Z`, ...x };
   };
+  const ue = (nr: number, dager: number, x: Partial<UeKrav>): UeKrav => ({ id: `ue${nr}`, kontrakt_id: "kt1", nr, firma: "Nordfjord Stillas AS", standard: "8415", tittel: "", beskrivelse: "", mottatt: addDays(idag, dager), belop: null, dager: null,
+    svar: null, svar_dato: null, svar_tekst: "", belop_godtatt: null, dager_godtatt: null, videre: null, sak_id: null, opprettet_av: "butikk2", opprettet: tid(dager), ...x });
+  const ueKrav: UeKrav[] = [
+    ue(1, -17, { tittel: "Stillaset måtte stå lenger på sørsiden", beskrivelse: "Tegningene til balkongfestene kom sent, så stillaset på sørsiden måtte stå ni dager ekstra.", belop: 18600, svar: "delvis", svar_dato: addDays(idag, -14), svar_tekst: "Godtar leie for ni dager, ikke ekstra kontroll.", belop_godtatt: 14200, videre: true, sak_id: "ns2" }),
+    ue(2, -3, { firma: "Vestkyst Blikk AS", tittel: "Ekstra tur fordi vinduene ikke var montert", beskrivelse: "Blikkenslageren kom til avtalt tid, men kunne ikke starte.", belop: 9800, dager: 1 }),
+  ];
   const regningsoppgaver: Regningsoppgave[] = [
     oppg(3, { svar: "godkjent", svar_dato: addDays(mandagI(idag), -12), svar_tekst: "Eva Lie", materiell: [{ tekst: "Impregnert svill 48x148, 12 m", belop: 890 }] }),
     oppg(2, { materiell: [{ tekst: "Vindsperre og tape", belop: 1450 }] }),
@@ -198,7 +205,7 @@ function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker"
     punkt("bp3", "bm3", "4.2", "Byggherren ønsker at rekkverkene på balkongene males i samme farge som vinduene."),
     punkt("bp4", "bm3", "5.1", "Stillaset på østsiden står til uke 8."),
   ];
-  return { kontrakter, kontraktFrister, nsSaker, nsVarsler, kontraktFremdrift, byggemoter, motePunkter, regningsoppgaver };
+  return { kontrakter, kontraktFrister, nsSaker, nsVarsler, kontraktFremdrift, byggemoter, motePunkter, regningsoppgaver, ueKrav };
 }
 
 /** Tilleggsarbeidet i kontraktsdemoen: endringsordre 1 (godkjent av byggherren) og ekstra lekting på sak 1 (ikke godkjent ennå) */
@@ -579,6 +586,7 @@ export function demoApi(): Api {
       d.nsSaker = (d.nsSaker ?? []).filter((s) => !saker.has(s.id));
       d.nsVarsler = (d.nsVarsler ?? []).filter((v) => !saker.has(v.sak_id));
       d.regningsoppgaver = (d.regningsoppgaver ?? []).filter((o) => !saker.has(o.sak_id));
+      d.ueKrav = (d.ueKrav ?? []).filter((u) => u.kontrakt_id !== id);
       for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id && saker.has(t.sak_id)) t.sak_id = null;
       endret();
     },
@@ -651,6 +659,23 @@ export function demoApi(): Api {
       const ny: Regningsoppgave = { linjer: [], materiell: [], timepris: null, paaslag: 0, merknad: "", sendt: null, sendt_til: "", svar: null, svar_dato: null, svar_tekst: "", avklart: null, ...x, id: nyId(), opprettet_av: m.id, opprettet: new Date().toISOString() };
       liste.push(ny); endret(); return ny.id;
     },
+    async lagreUeKrav(x) {
+      const m = meg(); if (!m || !planlegger()) throw new Error("Bare leder og prosjektleder kan føre krav fra underentreprenører.");
+      if (!(d.kontrakter ?? []).some((k) => k.id === x.kontrakt_id)) throw new Error("Kontrakten finnes ikke.");
+      const liste = (d.ueKrav ??= []);
+      const g = x.id ? liste.find((u) => u.id === x.id) : undefined;
+      const kid = g?.kontrakt_id ?? x.kontrakt_id;
+      if (x.sak_id && !(d.nsSaker ?? []).some((s) => s.id === x.sak_id && s.kontrakt_id === kid)) throw new Error("Saken hører til en annen kontrakt.");
+      if (g) { Object.assign(g, x, { kontrakt_id: kid }); endret(); return g.id; }
+      const nr = Math.max(0, ...liste.filter((u) => u.kontrakt_id === kid).map((u) => u.nr)) + 1;
+      const ny: UeKrav = { firma: "", standard: "8415", tittel: "", beskrivelse: "", mottatt: isoOf(new Date()), belop: null, dager: null, svar: null, svar_dato: null, svar_tekst: "", belop_godtatt: null, dager_godtatt: null, videre: null, sak_id: null,
+        ...x, id: nyId(), nr, opprettet_av: m.id, opprettet: new Date().toISOString() };
+      liste.push(ny); endret(); return ny.id;
+    },
+    async slettUeKrav(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan føre krav fra underentreprenører.");
+      d.ueKrav = (d.ueKrav ?? []).filter((u) => u.id !== id); endret();
+    },
     async slettRegning(id) {
       if (!planlegger()) throw new Error("Bare leder og prosjektleder kan føre ukeoppgavene.");
       if ((d.regningsoppgaver ?? []).some((o) => o.id === id && o.sendt)) throw new Error("En sendt ukeoppgave kan ikke slettes.");
@@ -693,6 +718,7 @@ export function demoApi(): Api {
       for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id === id) t.sak_id = null;
       for (const p of d.motePunkter ?? []) if (p.sak_id === id) p.sak_id = null;
       d.regningsoppgaver = (d.regningsoppgaver ?? []).filter((o) => o.sak_id !== id);
+      for (const u of d.ueKrav ?? []) if (u.sak_id === id) Object.assign(u, { sak_id: null, videre: null });
       endret();
     },
     async lagreNsVarsel(x) {
@@ -1397,7 +1423,7 @@ function thauglandDrakt(d: Data): Data {
   // Grossist: ingen NS-kontrakt i denne demoen
   d.prosjekter = d.prosjekter.filter((x) => x.id !== "p4");
   d.tillegg = d.tillegg.filter((x) => x.prosjekt_id !== "p4");
-  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], kontraktFremdrift: [], byggemoter: [], motePunkter: [], regningsoppgaver: [], modulerAv: [] });
+  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], kontraktFremdrift: [], byggemoter: [], motePunkter: [], regningsoppgaver: [], ueKrav: [], modulerAv: [] });
   const p = d.prosjekter;
   if (p[0]) Object.assign(p[0], { navn: "Rekkehus Grefsen – leveranser", adresse: "Grefsenveien 12, 0482 Oslo", estimert_timer: 40 });
   if (p[1]) Object.assign(p[1], { navn: "Enebolig Nittedal – materialpakke", adresse: "Hagan, 1480 Slattum", estimert_timer: 60 });

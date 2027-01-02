@@ -703,6 +703,39 @@ describe("Kontrakt mellom bedrifter", () => {
     const [s2] = await as<any>(ANNEN, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'mengde', 'Sak') returning nr", [k2.id, p2.id]);
     expect(Number(s2.nr)).toBe(1);
   });
+  it("krav fra underentreprenører: bare leder og prosjektleder, innenfor bedriften, og kontrakten kan fortsatt slettes", async () => {
+    const ANNEN = "leder@annen.no";
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('UE-prosjekt') returning id");
+    const [p2] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('UE-prosjekt 2') returning id");
+    const nyK = "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id";
+    const [k] = await as<any>(STALE, nyK, [p.id]), [k2] = await as<any>(STALE, nyK, [p2.id]);
+    const nySak = "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'medvirkning', 'Videre') returning id";
+    const [s] = await as<any>(STALE, nySak, [k.id, p.id]), [s2] = await as<any>(STALE, nySak, [k2.id, p2.id]);
+    const ny = "insert into public.ue_krav (kontrakt_id, nr, firma, tittel, mottatt, belop) values ($1, 99, 'Blikk AS', 'Ekstra tur', '2031-02-03', 9800) returning id, nr";
+    const [u1] = await as<any>(STALE, ny, [k.id]), [u2] = await as<any>(STALE, ny, [k.id]);
+    expect([u1.nr, u2.nr]).toEqual([1, 2]);
+    // Svar og dato følges ad, og svaret kan ikke komme før kravet
+    await expect(as(STALE, "update public.ue_krav set svar = 'avvist' where id = $1", [u1.id])).rejects.toThrow();
+    await expect(as(STALE, "update public.ue_krav set svar = 'avvist', svar_dato = '2031-02-01' where id = $1", [u1.id])).rejects.toThrow();
+    await as(STALE, "update public.ue_krav set svar = 'avvist', svar_dato = '2031-02-04' where id = $1", [u1.id]);
+    // Bare saker på samme kontrakt
+    await expect(as(STALE, "update public.ue_krav set sak_id = $2 where id = $1", [u1.id, s2.id])).rejects.toThrow(/annen kontrakt/);
+    await as(STALE, "update public.ue_krav set sak_id = $2, videre = true where id = $1", [u1.id, s.id]);
+    // Snekkeren og en annen bedrift ser ingenting
+    for (const hvem of [JIM, ANNEN]) {
+      expect(await as(hvem, "select id from public.ue_krav")).toHaveLength(0);
+      await expect(as(hvem, ny, [k.id])).rejects.toThrow();
+      await as(hvem, "delete from public.ue_krav where id = $1", [u1.id]);
+    }
+    // Slettes saken, må kravet vurderes på nytt
+    await as(STALE, "delete from public.ns_saker where id = $1", [s.id]);
+    expect((await as<any>(STALE, "select sak_id, videre, svar from public.ue_krav where id = $1", [u1.id]))[0]).toEqual({ sak_id: null, videre: null, svar: "avvist" });
+    // Kontrakten kan slettes selv om et krav er koblet til en sak
+    const [s3] = await as<any>(STALE, nySak, [k.id, p.id]);
+    await as(STALE, "update public.ue_krav set sak_id = $2, videre = true where id = $1", [u2.id, s3.id]);
+    await as(STALE, "delete from public.kontrakter where id = $1", [k.id]);
+    expect(await as(STALE, "select id from public.ue_krav where id in ($1, $2)", [u1.id, u2.id])).toHaveLength(0);
+  });
   it("ukeoppgaver for regningsarbeid: bare leder og prosjektleder, innenfor bedriften, og låst når de er sendt", async () => {
     const ANNEN = "leder@annen.no", linje = JSON.stringify([{ time_id: "x", dato: "2031-02-04", navn: "Jim", timer: 4, beskrivelse: "Svill" }]);
     const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Regning-prosjekt') returning id");

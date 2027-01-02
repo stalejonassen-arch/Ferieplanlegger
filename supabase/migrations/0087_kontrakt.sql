@@ -461,13 +461,74 @@ create policy regningsoppgaver_slett on public.regningsoppgaver for delete to au
 revoke all on public.regningsoppgaver from anon;
 grant select, insert, update, delete on public.regningsoppgaver to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Krav fra våre underentreprenører: når de kom, hva vi svarte, og saken mot byggherren når kravet skal videre.
+-- Bare leder og prosjektleder ser dem (beløp og uenighet med andre firmaer).
+-- ---------------------------------------------------------------------------
+create table public.ue_krav (
+  id             uuid primary key default gen_random_uuid(),
+  bedrift_id     smallint not null default 1 references public.bedrifter(id),
+  kontrakt_id    uuid not null references public.kontrakter(id) on delete cascade,
+  nr             integer not null,
+  firma          text not null check (length(trim(firma)) > 0),
+  standard       text not null default '8415' check (standard in ('8415', '8416', '8417', 'annet')),
+  tittel         text not null check (length(trim(tittel)) > 0),
+  beskrivelse    text not null default '',
+  mottatt        date not null,
+  belop          numeric(14,2),
+  dager          integer check (dager is null or dager >= 0),
+  svar           text check (svar in ('godtatt', 'delvis', 'avvist')),
+  svar_dato      date,
+  svar_tekst     text not null default '',
+  belop_godtatt  numeric(14,2),
+  dager_godtatt  integer check (dager_godtatt is null or dager_godtatt >= 0),
+  videre         boolean,                     -- skal kravet videre til byggherren? null = ikke vurdert
+  sak_id         uuid references public.ns_saker(id) on delete set null,
+  opprettet_av   uuid references public.ansatte(id) on delete set null,
+  opprettet      timestamptz not null default now(),
+  unique (kontrakt_id, nr),
+  check ((svar is null) = (svar_dato is null)),
+  check (svar_dato is null or svar_dato >= mottatt)
+);
+
+create or replace function public.ue_krav_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.kontrakt_id := old.kontrakt_id; new.nr := old.nr; new.opprettet_av := old.opprettet_av; new.opprettet := old.opprettet;
+    -- Slettes saken mot byggherren, må kravet vurderes på nytt (kjøres også av «on delete set null»)
+    if old.sak_id is not null and new.sak_id is null then new.videre := null; end if;
+    new.bedrift_id := old.bedrift_id;  -- ikke slå opp kontrakten: den kan være under sletting
+  else
+    new.bedrift_id := (select bedrift_id from public.kontrakter where id = new.kontrakt_id);
+  end if;
+  if new.bedrift_id is distinct from public.min_bedrift() then raise exception 'Kontrakten finnes ikke.'; end if;
+  if new.sak_id is not null and not exists (select 1 from public.ns_saker where id = new.sak_id and kontrakt_id = new.kontrakt_id) then
+    raise exception 'Saken hører til en annen kontrakt.' using errcode = 'P0001';
+  end if;
+  if tg_op = 'INSERT' then
+    perform pg_advisory_xact_lock(hashtext('uekrav' || new.kontrakt_id::text));
+    new.nr := coalesce((select max(nr) from public.ue_krav where kontrakt_id = new.kontrakt_id), 0) + 1;
+    new.opprettet_av := public.mitt_ansatt_id();
+  end if;
+  return new;
+end $$;
+create trigger ue_krav_vakt before insert or update on public.ue_krav
+  for each row execute function public.ue_krav_vakt();
+
+alter table public.ue_krav enable row level security;
+create policy ue_krav_alt on public.ue_krav for all to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger()) with check (bedrift_id = public.min_bedrift() and public.er_planlegger());
+revoke all on public.ue_krav from anon;
+grant select, insert, update, delete on public.ue_krav to authenticated;
+
 revoke all on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler from anon;
 grant select, insert, update, delete on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler to authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift, public.byggemoter, public.byggemote_punkter, public.regningsoppgaver;
+    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift, public.byggemoter, public.byggemote_punkter, public.regningsoppgaver, public.ue_krav;
   end if;
 end $$;
 

@@ -13,7 +13,7 @@ export type Gjoremal = {
   /** null = ingen dato (signal) */
   dato: string | null;
   knapp: string;
-  mal: { sak: string } | { fane: "forslag" | "okonomi" | "moter" | "kontrakt" };
+  mal: { sak: string } | { fane: "forslag" | "okonomi" | "moter" | "ue" | "kontrakt" };
 };
 
 const UKEDAG = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
@@ -40,6 +40,8 @@ function fraFrist(f: Frist, standard: Standard, tittel: string): Pick<Gjoremal, 
     case "sluttoppstilling": return { tittel: "Send sluttoppstillingen", knapp: "Se sluttoppgjøret", hvorfor: "Krav som ikke er med, kan gå tapt." };
     case "regning": return { tittel: `Send ukeoppgaven for uke ${f.uke}: «${tittel}»`, knapp: "Lag ukeoppgaven", hvorfor: over ? "Den skulle vært sendt. Uten ukeoppgaver kan dere få mindre betalt for regningsarbeidet." : `Regningsarbeid skal dokumenteres til ${mp} hver uke.` };
     case "regningsvar": return { tittel: `Svar på innsigelsen mot uke ${f.uke}: «${tittel}»`, knapp: "Åpne saken", hvorfor: `Innvendingene fra ${mp} må besvares eller avklares.` };
+    case "uesvar": return { tittel: f.hva, knapp: "Se kravet", hvorfor: over ? "Fristen er gått ut. Svar skriftlig med en gang." : f.preklusiv ? "Svarer dere for sent, kan dere miste retten til å protestere." : "Svar skriftlig, så dere ikke blir bundet av å tie." };
+    case "uevidere": return { tittel: f.hva, knapp: "Se kravet", hvorfor: `Skyldes det ${mp}, må dere varsle i tide for å få det dekket.` };
     default: return { tittel: f.hva, knapp: "Se kontrakten", hvorfor: "Frist i kontrakten." };
   }
 }
@@ -57,7 +59,7 @@ export function gjorNaa(x: {
     ut.push({
       id: `${f.slag}:${f.sak_id ?? f.mote_id ?? f.hva}${f.uke ? `:${f.dato}` : ""}`, ...fraFrist(f, x.standard, x.saker.find((s) => s.id === f.sak_id)?.tittel ?? ""),
       niva: f.niva, dato: f.dato, tap: f.preklusiv,
-      mal: f.sak_id ? { sak: f.sak_id } : { fane: f.slag === "sluttoppstilling" ? "okonomi" : f.slag === "referat" ? "moter" : "kontrakt" },
+      mal: f.sak_id ? { sak: f.sak_id } : { fane: f.slag === "sluttoppstilling" ? "okonomi" : f.slag === "referat" ? "moter" : f.slag === "uesvar" || f.slag === "uevidere" ? "ue" : "kontrakt" },
     });
   }
   if (x.forslag.length) {

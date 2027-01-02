@@ -23,14 +23,17 @@ import { KontraktOkonomiDel, okonomiFor } from "./KontraktOkonomi";
 import { KravForslagDel } from "./KravForslag";
 import { kravForslag } from "../lib/kravForslag";
 import { regningFrister } from "../lib/regning";
+import { ueFrister } from "../lib/uekrav";
 import { gjorNaa, naarTekst, type Gjoremal } from "../lib/gjorNaa";
 import { SluttoppgjorDel } from "./Sluttoppgjor";
 import { ByggemoterDel } from "./Byggemoter";
+import { UnderentreprenorDel } from "./Underentreprenorer";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
-/** Fristene for ukeoppgavene på regningsarbeid (bare leder og prosjektleder får oppgavene, og dermed fristene) */
-const regningFor = (d: ReturnType<typeof useApp>["d"], kontraktId: string, idag: string) =>
-  regningFrister({ saker: (d.nsSaker ?? []).filter((s) => s.kontrakt_id === kontraktId), timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag);
+/** Frister utenfor fristmotoren: ukeoppgaver på regningsarbeid og krav fra underentreprenører (bare leder og prosjektleder får dem) */
+const egneFor = (d: ReturnType<typeof useApp>["d"], kontraktId: string, idag: string) =>
+  [...regningFrister({ saker: (d.nsSaker ?? []).filter((s) => s.kontrakt_id === kontraktId), timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag),
+    ...ueFrister((d.kontrakter ?? []).filter((k) => k.id === kontraktId), d.ueKrav ?? [])];
 const moterFor = (d: ReturnType<typeof useApp>["d"], kontraktId: string) => (d.byggemoter ?? []).filter((m) => m.kontrakt_id === kontraktId);
 
 /** Antall frister som er passert, i dag eller snart – tallet på fanen */
@@ -38,7 +41,7 @@ export function presserendeFrister(d: ReturnType<typeof useApp>["d"], prosjektId
   const k = (d.kontrakter ?? []).find((x) => x.prosjekt_id === prosjektId);
   if (!k) return 0;
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
-  return frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id), planlegger ? regningFor(d, k.id, idag) : []).filter((f) => f.niva !== "ok").length;
+  return frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id), planlegger ? egneFor(d, k.id, idag) : []).filter((f) => f.niva !== "ok").length;
 }
 
 export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }) {
@@ -79,7 +82,7 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
   const liste = gjorNaa({
     standard: k.standard, saker,
-    frister: frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id), regningFor(d, k.id, idag)),
+    frister: frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id), egneFor(d, k.id, idag)),
     forslag: kravForslag(k, { dagbok: d.dagbok, avvik: d.avvik, timer: d.timer, saker: d.nsSaker ?? [], avvist: d.nsForslagAvvist ?? [] }, idag),
     signaler: okonomiFor(d, k, p, idag).signaler,
   }, idag);
@@ -108,6 +111,7 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
         <SluttoppgjorDel k={k} p={p} apne={setSakId} />
       </>}
       {fane === "moter" && <ByggemoterDel k={k} apne={setSakId} />}
+      {fane === "ue" && <UnderentreprenorDel k={k} apne={setSakId} />}
       {fane === "kontrakt" && <>
         <Kontraktskort k={k} endre={() => setEndre(true)} />
         <Kontraktsfrister k={k} />
@@ -116,8 +120,8 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
   );
 }
 
-type KontraktFane = "folg" | "okonomi" | "moter" | "kontrakt";
-const FANER: Record<KontraktFane, string> = { folg: "Gjør nå", okonomi: "Penger og prognose", moter: "Byggemøter", kontrakt: "Kontrakten" };
+type KontraktFane = "folg" | "okonomi" | "moter" | "ue" | "kontrakt";
+const FANER: Record<KontraktFane, string> = { folg: "Gjør nå", okonomi: "Penger og prognose", moter: "Byggemøter", ue: "Underentreprenører", kontrakt: "Kontrakten" };
 
 /** Så mange gjøremål vises før «Vis alle» */
 const VIS_FORST = 5;
@@ -265,7 +269,7 @@ function Fristliste({ k, apne, bareSenere }: { k: NsKontrakt; apne: (sakId: stri
   const { d, idag } = useApp();
   const planlegger = usePlanlegger();
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
-  const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id), planlegger ? regningFor(d, k.id, idag) : []).filter((f) => !bareSenere || f.niva === "ok");
+  const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id), planlegger ? egneFor(d, k.id, idag) : []).filter((f) => !bareSenere || f.niva === "ok");
   if (bareSenere && !liste.length) return null;
   return (
     <section className="panel">

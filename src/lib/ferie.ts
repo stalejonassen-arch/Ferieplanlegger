@@ -127,6 +127,8 @@ export interface Data {
   /** Byggemøter og punktene i referatene (byggemote.ts) */
   byggemoter?: import("./byggemote").Byggemote[];
   motePunkter?: import("./byggemote").MotePunkt[];
+  /** Krav fra våre underentreprenører (uekrav.ts). Bare leder og prosjektleder får dem. */
+  ueKrav?: import("./uekrav").UeKrav[];
   /** Ukeoppgaver for regningsarbeid (regning.ts). Bare leder og prosjektleder får dem. */
   regningsoppgaver?: import("./regning").Regningsoppgave[];
   sja?: import("./kvalitet").Sja[];

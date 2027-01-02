@@ -79,7 +79,7 @@ export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; mo
 /** Frist regnet ut et annet sted (regning.ts), som fristmotoren sorterer og purrer på */
 export type EgenFrist = Omit<Frist, "niva" | "hvem"> & { kontrakt_id: string };
 /** Hva fristen gjelder, så skjermen kan si det på vanlig norsk (gjorNaa.ts) */
-export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling" | "referat" | "regning" | "regningsvar";
+export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling" | "referat" | "regning" | "regningsvar" | "uesvar" | "uevidere";
 
 const dag = (iso: string) => iso.slice(0, 10);
 export function leggTil(iso: string, dager: number): string {
