@@ -45,7 +45,7 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [ ] 21. Lese kontrakten med KI: fyll ut kontraktskortet, og vis avvikene fra standarden med sidehenvisning. Mennesket godkjenner.
 - [x] 22. Byggemøter og referater: møtet, frist for innsigelser, og punkter som blir saker.
 - [ ] 23. Lenke til byggherren for å lese, kvittere og svare på varsler (kolonnen `token` finnes, men er ikke i bruk), og e-postsending fra appen.
-- [ ] 24. Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
+- [ ] 24. (I ARBEID i Ståles chat, 2. jan. kl. 18.40 – ta et annet steg) Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
 - [ ] 25. Porteføljevisning i kroner på tvers av prosjekter og selskaper.
 - [ ] 26. Varsler fra våre underentreprenører, og frister for å svare dem.
 - [x] 27. «Byggherren» → «hovedentreprenøren» i resten av skjermtekstene for NS 8415–8417 (gjort i frister, kontraktskort og brev).
