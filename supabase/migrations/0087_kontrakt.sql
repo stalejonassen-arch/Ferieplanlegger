@@ -323,13 +323,91 @@ create policy kontrakt_fremdrift_alt on public.kontrakt_fremdrift for all to aut
 revoke all on public.kontrakt_fremdrift from anon;
 grant select, insert, update, delete on public.kontrakt_fremdrift to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Byggemøter: møtet, når referatet kom, og frist for innsigelser (kontraktens «uten ugrunnet opphold», varsel_dager).
+-- Punkter i referatet kan bli NS-saker, eller merkes med innsigelse. Bare leder og prosjektleder fører møtene.
+-- ---------------------------------------------------------------------------
+create table public.byggemoter (
+  id                uuid primary key default gen_random_uuid(),
+  bedrift_id        smallint not null default 1 references public.bedrifter(id),
+  kontrakt_id       uuid not null references public.kontrakter(id) on delete cascade,
+  nr                integer not null,
+  dato              date not null,
+  tittel            text not null default '',
+  referat_mottatt   date,                       -- null = referatet er ikke kommet
+  gjennomgatt       date,                       -- lest, og ingenting å innvende
+  innsigelse_sendt  date,                       -- innsigelse mot referatet er sendt
+  notat             text not null default '',
+  opprettet_av      uuid references public.ansatte(id) on delete set null,
+  opprettet         timestamptz not null default now(),
+  unique (kontrakt_id, nr),
+  check (referat_mottatt is null or referat_mottatt >= dato)
+);
+create table public.byggemote_punkter (
+  id          uuid primary key default gen_random_uuid(),
+  bedrift_id  smallint not null default 1 references public.bedrifter(id),
+  mote_id     uuid not null references public.byggemoter(id) on delete cascade,
+  nr          text not null default '',        -- punktnummeret i referatet, f.eks. «4.2»
+  tekst       text not null check (length(trim(tekst)) > 0),
+  innsigelse  boolean not null default false,  -- vi er uenige i det som står
+  merknad     text not null default '',        -- hva som er feil, eller hva vi mener
+  sak_id      uuid references public.ns_saker(id) on delete set null,
+  opprettet   timestamptz not null default now()
+);
+create index byggemote_punkter_mote on public.byggemote_punkter (mote_id);
+
+create or replace function public.byggemote_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.bedrift_id := (select bedrift_id from public.kontrakter where id = new.kontrakt_id);
+  if new.bedrift_id is distinct from public.min_bedrift() then raise exception 'Kontrakten finnes ikke.'; end if;
+  if tg_op = 'INSERT' then
+    perform pg_advisory_xact_lock(hashtext('mote' || new.kontrakt_id::text));
+    new.nr := coalesce((select max(nr) from public.byggemoter where kontrakt_id = new.kontrakt_id), 0) + 1;
+    new.opprettet_av := public.mitt_ansatt_id();
+  else
+    new.nr := old.nr; new.kontrakt_id := old.kontrakt_id; new.opprettet_av := old.opprettet_av;
+  end if;
+  return new;
+end $$;
+create trigger byggemote_vakt before insert or update on public.byggemoter
+  for each row execute function public.byggemote_vakt();
+
+create or replace function public.byggemote_punkt_vakt() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare m record;
+begin
+  select bedrift_id, kontrakt_id into m from public.byggemoter where id = new.mote_id;
+  if m.bedrift_id is distinct from public.min_bedrift() then raise exception 'Møtet finnes ikke.'; end if;
+  new.bedrift_id := m.bedrift_id;
+  -- Saken må høre til samme kontrakt, ellers havner punktet hos et annet prosjekt (eller en annen bedrift)
+  if new.sak_id is not null and not exists (select 1 from public.ns_saker where id = new.sak_id and kontrakt_id = m.kontrakt_id) then
+    raise exception 'Saken hører til en annen kontrakt.' using errcode = 'P0001';
+  end if;
+  if tg_op = 'UPDATE' then new.mote_id := old.mote_id; end if;
+  return new;
+end $$;
+create trigger byggemote_punkt_vakt before insert or update on public.byggemote_punkter
+  for each row execute function public.byggemote_punkt_vakt();
+
+alter table public.byggemoter enable row level security;
+alter table public.byggemote_punkter enable row level security;
+create policy byggemoter_les on public.byggemoter for select to authenticated using (bedrift_id = public.min_bedrift());
+create policy byggemoter_skriv on public.byggemoter for all to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger()) with check (bedrift_id = public.min_bedrift() and public.er_planlegger());
+create policy byggemote_punkter_les on public.byggemote_punkter for select to authenticated using (bedrift_id = public.min_bedrift());
+create policy byggemote_punkter_skriv on public.byggemote_punkter for all to authenticated
+  using (bedrift_id = public.min_bedrift() and public.er_planlegger()) with check (bedrift_id = public.min_bedrift() and public.er_planlegger());
+revoke all on public.byggemoter, public.byggemote_punkter from anon;
+grant select, insert, update, delete on public.byggemoter, public.byggemote_punkter to authenticated;
+
 revoke all on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler from anon;
 grant select, insert, update, delete on public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler to authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift;
+    alter publication supabase_realtime add table public.kontrakter, public.kontrakt_frister, public.ns_saker, public.ns_varsler, public.ns_forslag_avvist, public.kontrakt_fremdrift, public.byggemoter, public.byggemote_punkter;
   end if;
 end $$;
 

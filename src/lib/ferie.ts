@@ -124,6 +124,9 @@ export interface Data {
   nsForslagAvvist?: { kontrakt_id: string; kilde: import("./kravForslag").ForslagKilde; kilde_id: string }[];
   /** Ferdiggrad anslått av prosjektleder (sluttprognosen) */
   kontraktFremdrift?: import("./prognose").Fremdrift[];
+  /** Byggemøter og punktene i referatene (byggemote.ts) */
+  byggemoter?: import("./byggemote").Byggemote[];
+  motePunkter?: import("./byggemote").MotePunkt[];
   sja?: import("./kvalitet").Sja[];
   bestillinger?: import("./kvalitet").Bestilling[];
   /** Reklamasjoner og bedriftens faste reklamasjonsprosjekt */

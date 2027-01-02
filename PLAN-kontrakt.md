@@ -43,7 +43,7 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [x] 19. Timer på sak, signal om arbeid på sak som ikke er varslet, signal når tilleggene nærmer seg 15 %, og saksdokumentasjon som PDF.
 - [x] 20. Flyttet til salgsversjonen på grenen `kontrakt-plattform` (fra `plattform`, ikke flettet inn). Firmanavn og logo i brev og PDF kommer fra bedriftens profil, fristjobben bruker `functions_url` fra `plattform_oppsett`, og stengte bedrifter får ingen varsler.
 - [ ] 21. Lese kontrakten med KI: fyll ut kontraktskortet, og vis avvikene fra standarden med sidehenvisning. Mennesket godkjenner.
-- [ ] 22. Byggemøter og referater: møtet, frist for innsigelser, og punkter som blir saker.
+- [x] 22. Byggemøter og referater: møtet, frist for innsigelser, og punkter som blir saker.
 - [ ] 23. Lenke til byggherren for å lese, kvittere og svare på varsler (kolonnen `token` finnes, men er ikke i bruk), og e-postsending fra appen.
 - [ ] 24. Regningsarbeid: ukentlige oppgaver til byggherren med kvittering, bygget på timer på sak.
 - [ ] 25. Porteføljevisning i kroner på tvers av prosjekter og selskaper.
@@ -54,13 +54,14 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 Ståle 2. jan. 2027: arbeidet skal gå hele tiden. Kjøringen går tre ganger om dagen. Når alle stegene er krysset av, legger kjøringen selv til nye små og konkrete steg her (innenfor reglene over) og fortsetter. Valg som er Ståles går fortsatt under «Spørsmål til Ståle».
 - [x] 29. Kontrakt som egen side (uten prosjektkort og modulknapper), med «Gjør dette nå» øverst på vanlig norsk. «Følg opp» heter «Gjør nå», «Økonomi» heter «Penger og prognose».
 
-Til advokaten, i tillegg til malene: 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse.
+Til advokaten, i tillegg til malene: 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse. Også: hvilket punkt i standardene som gjelder innsigelse mot møtereferat, og om fristen skal merkes som «kravet kan gå tapt» (nå er den ikke det, og vi bruker vår egen varslingsfrist).
 
 ## Spørsmål til Ståle
 
 Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler for krav og forbehold, PDF med logo og brevhode, «Meld hendelse» over modulknappene, og «Venter på godkjenning» på tillegg. Gjenstår:
 
 - **Avsender på PDF-en:** spørsmålet var «prosjektleder eller daglig leder». Nå står den som skrev varselet (oftest prosjektleder) som avsender, med firmanavnet under. Skal daglig leder stå i stedet, eller begge?
+- **Brev med innsigelse mot møtereferat:** appen registrerer nå at innsigelsen er sendt, og hvilke punkter den gjelder, men lager ikke selve brevet. Skal vi lage en mal (samme stil som varselmalen), eller sender dere innsigelsen som vanlig e-post?
 - **Malene for krav og forbehold** er skrevet i samme stil som den godkjente varselmalen. Les dem gjerne (eller la advokaten se) før de brukes mot byggherren.
 
 ## Logg
@@ -87,6 +88,7 @@ Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler f
 - 2027-01-02: Steg 27. `mot(tekst, standard)` i `ns.ts` bytter «byggherren/byggherrens/Byggherre» til hovedentreprenøren på NS 8415–8417, brukt i Meld hendelse, kontraktskortet, sakslisten, saksiden (varsler, historikk, svar), endringsregisteret og Excel-fila, tillegg-fanen, «Kan gi krav?», økonomisignalene (også i ukestatus-e-posten), sluttoppgjøret og sluttoppstillingen som PDF, og saksdokumentasjonen. Oversettelsen trenger ikke nye ord: finnes ikke hovedentreprenør-teksten i ordlista, slås byggherre-utgaven opp og ordet byttes (engelsk «main contractor», polsk «główny wykonawca» med bøyning, litauisk «generalinis rangovas»). Tester i `test/motpart.test.ts`. Igjen: feilmeldingene fra databasen (`tillegg_vakt`) og demoen sier fortsatt «byggherren».
 
 - 2027-01-02: Steg 29 ferdig etter tilbakemelding fra Ståle om at det var vanskelig å se hva som var nytt. `src/lib/gjorNaa.ts` samler frister som haster, «Kan gi krav?» og viktige signaler i én liste: det som kan gi tapt krav først. Fristmotoren er uendret, men hver frist har nå `slag`. Datoer inne i setninger oversettes. Tester i `test/gjorNaa.test.ts`, skjermbilder `pc-16-gjor-naa.jpg` og `mobil-10-gjor-naa.jpg`.
+- 2027-01-02: Steg 22 ferdig. Fanen «Byggemøter» på Kontrakt-siden (`src/views/Byggemoter.tsx`, `src/lib/byggemote.ts`): møte med dato, når referatet kom og notat; «Gått gjennom – alt stemmer» eller «Innsigelse er sendt»; punkter i referatet med «Lag sak» (saken regnes som oppdaget på møtedagen, så varslingsfristen løper derfra) og «Innsigelse» med hva som er feil. Fristen for å gå gjennom referatet er kontraktens egen varslingsfrist, og kommer i fristmotoren (`slag: "referat"`), «Gjør dette nå», fristoversikten og fristvarslene i `paaminnelse` (ikke deployet). Nye tabeller `byggemoter` og `byggemote_punkter` i 0087 (ikke kjørt), holdt innenfor bedriften, og punkter kan bare kobles til saker på samme kontrakt. Fanene brytes over to linjer på mobil. Tester i `test/byggemote.test.ts`, `fristvarsel.test.ts` og `database.test.ts`, tekster i en/pl/lt, demodata med tre møter. Skjermbilder `pc-17-byggemoter.jpg` og `mobil-11-byggemoter.jpg`. Ukestatus-e-posten tar ikke med referatfristene ennå.
 
 ## Før salgsversjonen kan tas i bruk med Kontrakt
 

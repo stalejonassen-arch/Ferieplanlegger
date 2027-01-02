@@ -703,6 +703,49 @@ describe("Kontrakt mellom bedrifter", () => {
     const [s2] = await as<any>(ANNEN, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'mengde', 'Sak') returning nr", [k2.id, p2.id]);
     expect(Number(s2.nr)).toBe(1);
   });
+  it("byggemøter og referatpunkter holdes innenfor bedriften, og punkter kobles bare til saker på samme kontrakt", async () => {
+    const [p] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Møte-prosjekt') returning id");
+    const [p2] = await as<any>(STALE, "insert into public.prosjekter (navn) values ('Annet møte-prosjekt') returning id");
+    const [k] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p.id]);
+    const [k2] = await as<any>(STALE, "insert into public.kontrakter (prosjekt_id, standard) values ($1, '8405') returning id", [p2.id]);
+    const [s] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'endring', 'Fra møtet') returning id", [k.id, p.id]);
+    const [s2] = await as<any>(STALE, "insert into public.ns_saker (kontrakt_id, prosjekt_id, nr, type, tittel) values ($1, $2, 0, 'endring', 'Annen kontrakt') returning id", [k2.id, p2.id]);
+    // Løpenummer per kontrakt settes av databasen
+    const nyttMote = "insert into public.byggemoter (kontrakt_id, nr, dato, tittel, referat_mottatt) values ($1, 99, '2031-02-03', 'Byggemøte', $2) returning id, nr, opprettet_av";
+    const [m1] = await as<any>(STALE, nyttMote, [k.id, "2031-02-05"]);
+    const [m2] = await as<any>(STALE, nyttMote, [k.id, null]);
+    expect([m1.nr, m2.nr]).toEqual([1, 2]);
+    expect(m1.opprettet_av).toBe((await as<any>(STALE, "select public.mitt_ansatt_id() id"))[0].id);
+    // Referatet kan ikke komme før møtet
+    await expect(as(STALE, nyttMote, [k.id, "2031-02-01"])).rejects.toThrow();
+    // Snekkeren ser møtet, men kan ikke føre det
+    expect(await as(JIM, "select id from public.byggemoter where kontrakt_id = $1", [k.id])).toHaveLength(2);
+    await expect(as(JIM, nyttMote, [k.id, null])).rejects.toThrow();
+    const nyttPunkt = "insert into public.byggemote_punkter (mote_id, nr, tekst, sak_id) values ($1, '4.2', 'Byggherren ønsker annen farge', $2) returning id, sak_id";
+    const [pk] = await as<any>(STALE, nyttPunkt, [m1.id, s.id]);
+    expect(pk.sak_id).toBe(s.id);
+    await expect(as(STALE, nyttPunkt, [m1.id, s2.id])).rejects.toThrow(/annen kontrakt/);
+    await expect(as(STALE, "update public.byggemote_punkter set sak_id = $2 where id = $1", [pk.id, s2.id])).rejects.toThrow(/annen kontrakt/);
+    await expect(as(JIM, nyttPunkt, [m1.id, null])).rejects.toThrow();
+    // En annen bedrift ser ingenting og kan ikke endre eller legge til
+    const ANNEN = "leder@annen.no";
+    expect(await as(ANNEN, "select * from public.byggemoter")).toHaveLength(0);
+    expect(await as(ANNEN, "select * from public.byggemote_punkter")).toHaveLength(0);
+    await as(ANNEN, "update public.byggemoter set tittel = 'Hack' where id = $1", [m1.id]);
+    await as(ANNEN, "delete from public.byggemote_punkter where id = $1", [pk.id]);
+    expect((await as<any>(STALE, "select tittel from public.byggemoter where id = $1", [m1.id]))[0].tittel).toBe("Byggemøte");
+    expect(await as(STALE, "select id from public.byggemote_punkter where id = $1", [pk.id])).toHaveLength(1);
+    await expect(as(ANNEN, nyttMote, [k.id, null])).rejects.toThrow();
+    await expect(as(ANNEN, nyttPunkt, [m1.id, null])).rejects.toThrow();
+    // Møtet kan ikke flyttes til en annen kontrakt; slettes saken, blir punktet stående
+    await as(STALE, "update public.byggemoter set kontrakt_id = $2 where id = $1", [m1.id, k2.id]);
+    expect((await as<any>(STALE, "select kontrakt_id from public.byggemoter where id = $1", [m1.id]))[0].kontrakt_id).toBe(k.id);
+    await as(STALE, "delete from public.ns_saker where id = $1", [s.id]);
+    expect((await as<any>(STALE, "select sak_id from public.byggemote_punkter where id = $1", [pk.id]))[0].sak_id).toBeNull();
+    // Slettes møtet, går punktene med
+    await as(STALE, "delete from public.byggemoter where id = $1", [m1.id]);
+    expect(await as(STALE, "select id from public.byggemote_punkter where id = $1", [pk.id])).toHaveLength(0);
+  });
   it("fristjobben bruker adressen til plattformens egne funksjoner", async () => {
     const [f] = (await db.query<any>("select prosrc from pg_proc where proname = 'frist_varsle'")).rows;
     expect(f.prosrc).toContain("functions_url");

@@ -10,6 +10,7 @@ import { PROFIL } from "./profil";
 import { mandag, varighet, type Time } from "./timer";
 import { STANDARD_KVOTER, type Utstyr } from "./utstyr";
 import { statusEtterVarsel, type KontraktFrist, type NsKontrakt, type NsSak, type NsVarsel } from "./ns";
+import type { Byggemote, MotePunkt } from "./byggemote";
 
 const y0 = new Date().getFullYear();
 const y = y0 + 1;
@@ -126,7 +127,7 @@ function startdata(): Data {
 
 /** ByggLogg Kontrakt i demoen: et borettslag med NS 8405-kontrakt, tre saker og varslene på dem.
  *  Sak 1 er ikke varslet ennå (fristen nærmer seg), sak 2 venter på svar fra byggherren, sak 3 er en godkjent endringsordre. */
-function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler" | "kontraktFremdrift"> {
+function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker" | "nsVarsler" | "kontraktFremdrift" | "byggemoter" | "motePunkter"> {
   const idag = isoOf(new Date());
   const tid = (dager: number, kl = "09:00") => new Date(`${addDays(idag, dager)}T${kl}:00`).toISOString();
   const naa = new Date().toISOString();
@@ -159,7 +160,24 @@ function demoKontrakt(): Pick<Data, "kontrakter" | "kontraktFrister" | "nsSaker"
   // Ferdiggraden uke for uke: fasaden går tregere enn planlagt, så prognosen passerer sluttfristen
   const kontraktFremdrift = ([[-31, 43], [-17, 51], [-3, 58]] as const).map(([dager, prosent], i) =>
     ({ id: `kfr${i}`, kontrakt_id: "kt1", dato: addDays(idag, dager), prosent, merknad: i === 2 ? "Østveggen og gavlen gjenstår, og alle balkongene." : "", registrert_av: "butikk2" }));
-  return { kontrakter, kontraktFrister, nsSaker, nsVarsler, kontraktFremdrift };
+  // Byggemøter hver tirsdag: referatet fra forrige uke er gått gjennom, det siste kom i går og må leses innen fristen
+  const mote = (id: string, nr: number, dager: number, ref: number | null, x: Partial<Byggemote> = {}): Byggemote =>
+    ({ id, kontrakt_id: "kt1", nr, dato: addDays(idag, dager), tittel: `Byggemøte ${nr}`, referat_mottatt: ref == null ? null : addDays(idag, ref),
+      gjennomgatt: null, innsigelse_sendt: null, notat: "", opprettet_av: "butikk2", opprettet: tid(dager, "11:00"), ...x });
+  const byggemoter: Byggemote[] = [
+    mote("bm1", 1, -30, -28, { gjennomgatt: addDays(idag, -27) }),
+    mote("bm2", 2, -9, -7, { innsigelse_sendt: addDays(idag, -5), notat: "Byggeleder skrev at vi hadde godtatt ny ferdigdato for nordveggen. Det gjorde vi ikke." }),
+    mote("bm3", 3, -2, -1),
+  ];
+  const punkt = (id: string, mote_id: string, nr: string, tekst: string, x: Partial<MotePunkt> = {}): MotePunkt =>
+    ({ id, mote_id, nr, tekst, innsigelse: false, merknad: "", sak_id: null, opprettet: tid(-1, "12:00"), ...x });
+  const motePunkter: MotePunkt[] = [
+    punkt("bp1", "bm1", "3.1", "Byggherren endrer kledningen på nordveggen til brannklasse B-s1,d0. Entreprenøren gir pris.", { sak_id: "ns3" }),
+    punkt("bp2", "bm2", "2.4", "Entreprenøren godtar ny ferdigdato for fasade nord uten tillegg.", { innsigelse: true, merknad: "Dette ble ikke avtalt. Vi har varslet om forsinkede tegninger (sak 2)." }),
+    punkt("bp3", "bm3", "4.2", "Byggherren ønsker at rekkverkene på balkongene males i samme farge som vinduene."),
+    punkt("bp4", "bm3", "5.1", "Stillaset på østsiden står til uke 8."),
+  ];
+  return { kontrakter, kontraktFrister, nsSaker, nsVarsler, kontraktFremdrift, byggemoter, motePunkter };
 }
 
 /** Tilleggsarbeidet i kontraktsdemoen: endringsordre 1 (godkjent av byggherren) og ekstra lekting på sak 1 (ikke godkjent ennå) */
@@ -534,6 +552,9 @@ export function demoApi(): Api {
       d.kontrakter = (d.kontrakter ?? []).filter((k) => k.id !== id);
       d.kontraktFrister = (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id !== id);
       d.kontraktFremdrift = (d.kontraktFremdrift ?? []).filter((f) => f.kontrakt_id !== id);
+      const moter = new Set((d.byggemoter ?? []).filter((m) => m.kontrakt_id === id).map((m) => m.id));
+      d.byggemoter = (d.byggemoter ?? []).filter((m) => !moter.has(m.id));
+      d.motePunkter = (d.motePunkter ?? []).filter((p) => !moter.has(p.mote_id));
       d.nsSaker = (d.nsSaker ?? []).filter((s) => !saker.has(s.id));
       d.nsVarsler = (d.nsVarsler ?? []).filter((v) => !saker.has(v.sak_id));
       for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id && saker.has(t.sak_id)) t.sak_id = null;
@@ -564,6 +585,40 @@ export function demoApi(): Api {
     async slettFremdrift(id) {
       if (!planlegger()) throw new Error("Bare leder og prosjektleder kan endre ferdiggraden.");
       d.kontraktFremdrift = (d.kontraktFremdrift ?? []).filter((f) => f.id !== id); endret();
+    },
+    async lagreMote(x) {
+      const m = meg(); if (!m || !planlegger()) throw new Error("Bare leder og prosjektleder kan føre byggemøtene.");
+      if (!(d.kontrakter ?? []).some((k) => k.id === x.kontrakt_id)) throw new Error("Kontrakten finnes ikke.");
+      const liste = (d.byggemoter ??= []);
+      const g = x.id ? liste.find((y) => y.id === x.id) : undefined;
+      const ref = x.referat_mottatt !== undefined ? x.referat_mottatt : g?.referat_mottatt;
+      if (ref && ref < (x.dato ?? g?.dato ?? "")) throw new Error("Referatet kan ikke ha kommet før møtet.");
+      if (g) { const { nr: _n, opprettet_av: _o, ...rest } = x as Partial<Byggemote>; Object.assign(g, rest, { kontrakt_id: g.kontrakt_id }); endret(); return g.id; }
+      const nr = Math.max(0, ...liste.filter((y) => y.kontrakt_id === x.kontrakt_id).map((y) => y.nr)) + 1;
+      const ny: Byggemote = { tittel: "", referat_mottatt: null, gjennomgatt: null, innsigelse_sendt: null, notat: "", ...x, id: nyId(), nr, opprettet_av: m.id, opprettet: new Date().toISOString() } as Byggemote;
+      liste.push(ny); endret(); return ny.id;
+    },
+    async slettMote(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan føre byggemøtene.");
+      d.byggemoter = (d.byggemoter ?? []).filter((y) => y.id !== id);
+      d.motePunkter = (d.motePunkter ?? []).filter((y) => y.mote_id !== id); endret();
+    },
+    async lagrePunkt(x) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan føre byggemøtene.");
+      const liste = (d.motePunkter ??= []);
+      const g = x.id ? liste.find((y) => y.id === x.id) : undefined;
+      const mote = (d.byggemoter ?? []).find((y) => y.id === (g?.mote_id ?? x.mote_id));
+      if (!mote) throw new Error("Møtet finnes ikke.");
+      const sak = x.sak_id !== undefined ? x.sak_id : g?.sak_id;
+      if (sak && !(d.nsSaker ?? []).some((s) => s.id === sak && s.kontrakt_id === mote.kontrakt_id)) throw new Error("Saken hører til en annen kontrakt.");
+      if (x.tekst !== undefined && !x.tekst.trim()) throw new Error("Skriv hva punktet gjelder.");
+      if (g) { Object.assign(g, x, { mote_id: g.mote_id }); endret(); return g.id; }
+      const ny: MotePunkt = { nr: "", innsigelse: false, merknad: "", sak_id: null, ...x, id: nyId(), opprettet: new Date().toISOString() } as MotePunkt;
+      liste.push(ny); endret(); return ny.id;
+    },
+    async slettPunkt(id) {
+      if (!planlegger()) throw new Error("Bare leder og prosjektleder kan føre byggemøtene.");
+      d.motePunkter = (d.motePunkter ?? []).filter((y) => y.id !== id); endret();
     },
     async lagreNsSak(x) {
       const m = meg(); if (!m) throw new Error("Du har ikke tilgang til å gjøre dette.");
@@ -596,6 +651,7 @@ export function demoApi(): Api {
       d.nsSaker = (d.nsSaker ?? []).filter((s) => s.id !== id);
       d.nsVarsler = (d.nsVarsler ?? []).filter((v) => v.sak_id !== id);
       for (const t of [...d.tillegg, ...d.timer]) if (t.sak_id === id) t.sak_id = null;
+      for (const p of d.motePunkter ?? []) if (p.sak_id === id) p.sak_id = null;
       endret();
     },
     async lagreNsVarsel(x) {
@@ -1300,7 +1356,7 @@ function thauglandDrakt(d: Data): Data {
   // Grossist: ingen NS-kontrakt i denne demoen
   d.prosjekter = d.prosjekter.filter((x) => x.id !== "p4");
   d.tillegg = d.tillegg.filter((x) => x.prosjekt_id !== "p4");
-  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], kontraktFremdrift: [], modulerAv: [] });
+  Object.assign(d, { kontrakter: [], kontraktFrister: [], nsSaker: [], nsVarsler: [], kontraktFremdrift: [], byggemoter: [], motePunkter: [], modulerAv: [] });
   const p = d.prosjekter;
   if (p[0]) Object.assign(p[0], { navn: "Rekkehus Grefsen – leveranser", adresse: "Grefsenveien 12, 0482 Oslo", estimert_timer: 40 });
   if (p[1]) Object.assign(p[1], { navn: "Enebolig Nittedal – materialpakke", adresse: "Hagan, 1480 Slattum", estimert_timer: 60 });

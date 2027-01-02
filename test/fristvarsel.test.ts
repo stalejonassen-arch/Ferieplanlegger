@@ -26,6 +26,15 @@ const kjor = (x: { kontrakter?: FvKontrakt[]; saker?: NsSak[]; varsler?: NsVarse
   fristvarsler({ kontrakter: [k()], saker: [], varsler: [], kfrister: [], ansatte, prosjekter, ...x }, dag);
 
 describe("Fristvarsler", () => {
+  it("referat fra byggemøtet som ikke er gått gjennom: push til den som registrerte kontrakten, purring til daglig leder", () => {
+    const m = { id: "m1", kontrakt_id: "k1", nr: 2, tittel: "", dato: "2026-11-24", referat_mottatt: "2026-11-27", gjennomgatt: null, innsigelse_sendt: null };
+    // Fristen er 2.12 (5 dager etter 27.11)
+    expect(fristvarsler({ kontrakter: [k()], saker: [], varsler: [], kfrister: [], moter: [m], ansatte, prosjekter }, idag).map((x) => [x.ansatt_id, x.frist.slag])).toEqual([["pl", "referat"]]);
+    expect(fristvarsler({ kontrakter: [k()], saker: [], varsler: [], kfrister: [], moter: [m], ansatte, prosjekter }, "2026-12-03").map((x) => [x.ansatt_id, x.purring])).toEqual([["pl", false], ["dl", true]]);
+    expect(fristvarsler({ kontrakter: [k()], saker: [], varsler: [], kfrister: [], moter: [{ ...m, gjennomgatt: "2026-11-28" }], ansatte, prosjekter }, idag)).toHaveLength(0);
+    // Møter på en annen bedrifts kontrakt gir ingenting her
+    expect(fristvarsler({ kontrakter: [k()], saker: [], varsler: [], kfrister: [], moter: [{ ...m, kontrakt_id: "fremmed" }], ansatte, prosjekter }, idag)).toHaveLength(0);
+  });
   it("frist snart: push til ansvarlig på saken, ikke til daglig leder", () => {
     // Oppdaget 28.11, varslingsfrist 5 dager → 3.12 (2 dager igjen)
     const v = kjor({ saker: [sak({ ansvarlig_id: "ans" })] });

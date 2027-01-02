@@ -5,7 +5,7 @@
 //  * Passert: push til prosjektleder, og purring til daglig leder. Gjentas hver 7. dag så lenge fristen står åpen.
 // Hvert varsel logges (push_logg), så det går aldri ut to ganger. Appen avgjør ingen juridiske spørsmål.
 // Filen importeres også av Deno (edge-funksjonen), så importene må ha filendelse og ingen avhengigheter.
-import { frister, type Frist, type KontraktFrist, type NsKontrakt, type NsSak, type NsVarsel } from "./ns.ts";
+import { frister, type Frist, type KontraktFrist, type Mote, type NsKontrakt, type NsSak, type NsVarsel } from "./ns.ts";
 
 export type FvAnsatt = { id: string; navn: string; rolle: string; aktiv: boolean; sprak: string | null; bedrift_id?: number | null };
 export type FvProsjekt = { id: string; navn: string; aktiv: boolean };
@@ -47,6 +47,8 @@ export function trinn(f: Pick<Frist, "niva" | "dato">, idag: string): string | n
 /** Alle fristvarsler som skal sendes i dag. Duplikater fjernes av push_logg (samme nøkkel sendes ikke på nytt). */
 export function fristvarsler(x: {
   kontrakter: FvKontrakt[]; saker: NsSak[]; varsler: NsVarsel[]; kfrister: KontraktFrist[];
+  /** Byggemøter: referat som ikke er gått gjennom, gir frist for innsigelser */
+  moter?: (Mote & { kontrakt_id: string })[];
   ansatte: FvAnsatt[]; prosjekter: FvProsjekt[];
 }, idag: string): Fristpush[] {
   const ut: Fristpush[] = [];
@@ -56,7 +58,7 @@ export function fristvarsler(x: {
     if (!p || !p.aktiv) continue;
     const ledere = x.ansatte.filter((a) => a.aktiv && a.rolle === "leder" && (k.bedrift_id == null || a.bedrift_id == null || a.bedrift_id === k.bedrift_id));
     const saker = x.saker.filter((s) => s.kontrakt_id === k.id);
-    const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag);
+    const fs = frister(k, saker, x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id));
     for (const f of fs) {
       const t = trinn(f, idag);
       if (!t) continue;
@@ -65,7 +67,7 @@ export function fristvarsler(x: {
       const pl = ansvarlig ? [ansvarlig] : ledere;
       const mottakere = new Map<string, boolean>(pl.map((a) => [a.id, false]));
       if (f.niva === "over") for (const a of ledere) if (!mottakere.has(a.id)) mottakere.set(a.id, true);
-      const id = nokkel(`${k.id}|${f.sak_id ?? ""}|${f.hva}|${f.dato}`);
+      const id = nokkel(`${k.id}|${f.sak_id ?? f.mote_id ?? ""}|${f.hva}|${f.dato}`);
       for (const [ansatt_id, purring] of mottakere) {
         ut.push({ ansatt_id, prosjekt_id: p.id, prosjekt: p.navn, frist: f, purring, logg: { type: `frist:${t}:${id}`, id: ansatt_id } });
       }

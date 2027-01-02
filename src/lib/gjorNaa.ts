@@ -13,7 +13,7 @@ export type Gjoremal = {
   /** null = ingen dato (signal) */
   dato: string | null;
   knapp: string;
-  mal: { sak: string } | { fane: "forslag" | "okonomi" | "kontrakt" };
+  mal: { sak: string } | { fane: "forslag" | "okonomi" | "moter" | "kontrakt" };
 };
 
 const UKEDAG = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
@@ -36,6 +36,7 @@ function fraFrist(f: Frist, standard: Standard, tittel: string): Pick<Gjoremal, 
     case "svar": return { tittel: `Ta stilling til svaret på «${tittel}»`, knapp: "Les svaret", hvorfor: `Svaret fra ${mp} er kommet. Avklar saken eller send nytt brev.` };
     case "purring": return { tittel: `Etterlys svar på «${tittel}»`, knapp: "Åpne saken", hvorfor: `Dere har ikke fått svar fra ${mp}.` };
     case "soksmaal": return { tittel: `Frist for søksmål: «${tittel}»`, knapp: "Åpne saken", hvorfor: "Dere er ikke enige om kravet. Snakk med advokat." };
+    case "referat": return { tittel: f.hva, knapp: "Se møtet", hvorfor: over ? "Fristen er gått ut. Les referatet og si fra med en gang hvis noe er feil." : "Står det noe feil i referatet, må dere si fra før fristen." };
     case "sluttoppstilling": return { tittel: "Send sluttoppstillingen", knapp: "Se sluttoppgjøret", hvorfor: "Krav som ikke er med, kan gå tapt." };
     default: return { tittel: f.hva, knapp: "Se kontrakten", hvorfor: "Frist i kontrakten." };
   }
@@ -52,9 +53,9 @@ export function gjorNaa(x: {
   for (const f of x.frister) {
     if (f.niva === "ok") continue;
     ut.push({
-      id: `${f.slag}:${f.sak_id ?? f.hva}`, ...fraFrist(f, x.standard, x.saker.find((s) => s.id === f.sak_id)?.tittel ?? ""),
+      id: `${f.slag}:${f.sak_id ?? f.mote_id ?? f.hva}`, ...fraFrist(f, x.standard, x.saker.find((s) => s.id === f.sak_id)?.tittel ?? ""),
       niva: f.niva, dato: f.dato, tap: f.preklusiv,
-      mal: f.sak_id ? { sak: f.sak_id } : { fane: f.slag === "sluttoppstilling" ? "okonomi" : "kontrakt" },
+      mal: f.sak_id ? { sak: f.sak_id } : { fane: f.slag === "sluttoppstilling" ? "okonomi" : f.slag === "referat" ? "moter" : "kontrakt" },
     });
   }
   if (x.forslag.length) {

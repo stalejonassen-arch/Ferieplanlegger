@@ -87,17 +87,19 @@ async function fristJobb(test: boolean): Promise<Response> {
   if (error) return Response.json({ idag, sendt: 0, grunn: "tabellene for Kontrakt finnes ikke (migrering 0087 er ikke kjørt)" });
   if (!kontrakter?.length) return Response.json({ idag, sendt: 0 });
   const kid = kontrakter.map((k) => k.id), pid = kontrakter.map((k) => k.prosjekt_id);
-  const [saker, kfrister, prosjekter, ansatte] = await Promise.all([
+  const [saker, kfrister, prosjekter, ansatte, moter] = await Promise.all([
     sb.from("ns_saker").select("*").in("kontrakt_id", kid),
     sb.from("kontrakt_frister").select("*").in("kontrakt_id", kid),
     sb.from("prosjekter").select("id, navn, aktiv").in("id", pid),
     sb.from("ansatte").select("id, navn, rolle, aktiv, sprak, bedrift_id").eq("aktiv", true),
+    sb.from("byggemoter").select("id, kontrakt_id, nr, tittel, dato, referat_mottatt, gjennomgatt, innsigelse_sendt").in("kontrakt_id", kid),
   ]);
   const sid = (saker.data ?? []).map((s) => s.id);
   const varsler = sid.length ? (await sb.from("ns_varsler").select("*").in("sak_id", sid)).data ?? [] : [];
   const liste = fristvarsler({
     kontrakter: kontrakter.map((k) => ({ ...k, varsel_dager: Number(k.varsel_dager) })),
     saker: saker.data ?? [], varsler, kfrister: kfrister.data ?? [], ansatte: ansatte.data ?? [], prosjekter: prosjekter.data ?? [],
+    moter: moter.error ? [] : moter.data ?? [],
   }, idag);
   const navn = (id: string) => (ansatte.data ?? []).find((a) => a.id === id);
   if (test) return Response.json({ idag, test: true, varsler: liste.map((v) => ({ til: navn(v.ansatt_id)?.navn, logg: v.logg, ...fristTekst(v, "nb") })) });

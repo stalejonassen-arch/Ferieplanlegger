@@ -71,11 +71,13 @@ export type Kontrakt = { id: string; standard: Standard; overtakelse: string | n
 export type Sak = { id: string; nr: number; type: SakType; tittel: string; oppdaget: string; status: SakStatus };
 export type Varsel = { sak_id: string; retning: "ut" | "inn"; type: "varsel" | "krav" | "svar" | "innsigelse" | "forbehold"; sendt: string | null; svar_tid: string | null };
 export type KFrist = { id: string; type: string; tittel: string; dato: string; dagmulkt: boolean; ferdig: boolean };
+/** Byggemøte (byggemote.ts): er referatet kommet og ikke gått gjennom, gir det en frist for innsigelser */
+export type Mote = { id: string; nr: number; tittel: string; dato: string; referat_mottatt: string | null; gjennomgatt: string | null; innsigelse_sendt: string | null };
 
 export type Niva = "over" | "idag" | "snart" | "ok";
-export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; preklusiv: boolean; hvem: "prosjektleder" | "daglig_leder"; slag: FristSlag };
+export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; mote_id?: string; preklusiv: boolean; hvem: "prosjektleder" | "daglig_leder"; slag: FristSlag };
 /** Hva fristen gjelder, så skjermen kan si det på vanlig norsk (gjorNaa.ts) */
-export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling";
+export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling" | "referat";
 
 const dag = (iso: string) => iso.slice(0, 10);
 export function leggTil(iso: string, dager: number): string {
@@ -116,7 +118,7 @@ export const SVAR_DAGER = 7;
 
 /** Alle åpne frister for en kontrakt, sortert med det mest presserende først.
  *  Purring: er en frist passert, går den også til daglig leder. */
-export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: KFrist[], idag: string): Frist[] {
+export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: KFrist[], idag: string, moter: Mote[] = []): Frist[] {
   const ut: Frist[] = [];
   const legg = (f: Omit<Frist, "niva" | "hvem">) => {
     const n = niva(f.dato, idag);
@@ -157,6 +159,12 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
   for (const f of kfrister) {
     if (f.ferdig) continue;
     legg({ slag: "kontrakt", hva: f.tittel + (f.dagmulkt ? " (dagmulkt)" : ""), dato: f.dato, preklusiv: false });
+  }
+  // Referat fra byggemøtet: gå gjennom og si fra om noe er feil. Vår egen frist er kontraktens «uten ugrunnet opphold» (varsel_dager).
+  // Ikke merket som preklusiv før advokaten har sett på det.
+  for (const m of moter) {
+    if (!m.referat_mottatt || m.gjennomgatt || m.innsigelse_sendt) continue;
+    legg({ slag: "referat", hva: `Gå gjennom referatet fra ${m.tittel.trim() || `byggemøte ${m.nr}`}`, dato: leggTil(m.referat_mottatt, k.varsel_dager), mote_id: m.id, preklusiv: false });
   }
   if (k.overtakelse) {
     if (!k.sluttoppstilling_sendt) legg({ slag: "sluttoppstilling", hva: "Send sluttoppstilling med alle krav og forbehold", dato: leggTilMnd(k.overtakelse, 2), preklusiv: true });
@@ -553,14 +561,14 @@ export type OversiktFrist = Frist & { prosjekt_id: string; prosjekt: string; kon
  *  Avsluttede prosjekter tas ikke med. */
 export function fristoversikt(
   x: { kontrakter: (Kontrakt & { prosjekt_id: string })[]; saker: (Sak & { kontrakt_id: string })[]; varsler: Varsel[]; kfrister: (KFrist & { kontrakt_id: string })[];
-    prosjekter: { id: string; navn: string; aktiv: boolean }[] },
+    prosjekter: { id: string; navn: string; aktiv: boolean }[]; moter?: (Mote & { kontrakt_id: string })[] },
   idag: string, dager = 0,
 ): OversiktFrist[] {
   const ut: OversiktFrist[] = [];
   for (const k of x.kontrakter) {
     const p = x.prosjekter.find((y) => y.id === k.prosjekt_id);
     if (!p || !p.aktiv) continue;
-    const fs = frister(k, x.saker.filter((s) => s.kontrakt_id === k.id), x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag);
+    const fs = frister(k, x.saker.filter((s) => s.kontrakt_id === k.id), x.varsler, x.kfrister.filter((f) => f.kontrakt_id === k.id), idag, (x.moter ?? []).filter((m) => m.kontrakt_id === k.id));
     for (const f of fs) if (f.niva !== "ok" || f.dato <= leggTil(idag, dager)) ut.push({ ...f, prosjekt_id: p.id, prosjekt: p.navn, kontrakt_id: k.id });
   }
   const rang: Record<Niva, number> = { over: 0, idag: 1, snart: 2, ok: 3 };

@@ -13,7 +13,7 @@ import { ukenr, ukeOppsummering, ukestatus, ukestatusEpost } from "../lib/ukesta
 /** Antall frister som er passert på tvers av prosjektene (tallet på fanen) */
 export function passerteFrister(d: ReturnType<typeof useApp>["d"], idag: string): number {
   if (!(d.kontrakter ?? []).length) return 0;
-  return fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter }, idag)
+  return fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter, moter: d.byggemoter ?? [] }, idag)
     .filter((f) => f.niva === "over").length;
 }
 
@@ -21,7 +21,7 @@ export function Fristoversikt() {
   const { d, idag } = useApp();
   const [alle, setAlle] = useState(false);
   if (!(d.kontrakter ?? []).length) return null;
-  const liste = fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter }, idag, alle ? 14 : 0);
+  const liste = fristoversikt({ kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], varsler: d.nsVarsler ?? [], kfrister: d.kontraktFrister ?? [], prosjekter: d.prosjekter, moter: d.byggemoter ?? [] }, idag, alle ? 14 : 0);
   const over = liste.filter((f) => f.niva === "over").length;
   const prosjekter = new Set(liste.map((f) => f.prosjekt_id)).size;
   return (

@@ -24,15 +24,17 @@ import { KravForslagDel } from "./KravForslag";
 import { kravForslag } from "../lib/kravForslag";
 import { gjorNaa, naarTekst, type Gjoremal } from "../lib/gjorNaa";
 import { SluttoppgjorDel } from "./Sluttoppgjor";
+import { ByggemoterDel } from "./Byggemoter";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
+const moterFor = (d: ReturnType<typeof useApp>["d"], kontraktId: string) => (d.byggemoter ?? []).filter((m) => m.kontrakt_id === kontraktId);
 
 /** Antall frister som er passert, i dag eller snart – tallet på fanen */
 export function presserendeFrister(d: ReturnType<typeof useApp>["d"], prosjektId: string, idag: string): number {
   const k = (d.kontrakter ?? []).find((x) => x.prosjekt_id === prosjektId);
   if (!k) return 0;
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
-  return frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag).filter((f) => f.niva !== "ok").length;
+  return frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id)).filter((f) => f.niva !== "ok").length;
 }
 
 export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }) {
@@ -73,7 +75,7 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
   const liste = gjorNaa({
     standard: k.standard, saker,
-    frister: frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag),
+    frister: frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id)),
     forslag: kravForslag(k, { dagbok: d.dagbok, avvik: d.avvik, timer: d.timer, saker: d.nsSaker ?? [], avvist: d.nsForslagAvvist ?? [] }, idag),
     signaler: okonomiFor(d, k, p, idag).signaler,
   }, idag);
@@ -85,7 +87,7 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
   return (
     <>
       {hode}
-      <nav className="tabs undertabs" role="tablist" aria-label="Kontrakt">
+      <nav className="tabs undertabs kontrakt-faner" role="tablist" aria-label="Kontrakt">
         {(Object.keys(FANER) as KontraktFane[]).map((f) => (
           <button key={f} type="button" role="tab" aria-selected={fane === f} onClick={() => setFane(f)}>{FANER[f]}{f === "folg" && liste.length > 0 && <span className="badge">{liste.length}</span>}</button>
         ))}
@@ -101,6 +103,7 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
         <Endringsregister k={k} apne={setSakId} />
         <SluttoppgjorDel k={k} p={p} apne={setSakId} />
       </>}
+      {fane === "moter" && <ByggemoterDel k={k} apne={setSakId} />}
       {fane === "kontrakt" && <>
         <Kontraktskort k={k} endre={() => setEndre(true)} />
         <Kontraktsfrister k={k} />
@@ -109,8 +112,8 @@ export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }
   );
 }
 
-type KontraktFane = "folg" | "okonomi" | "kontrakt";
-const FANER: Record<KontraktFane, string> = { folg: "Gjør nå", okonomi: "Penger og prognose", kontrakt: "Kontrakten" };
+type KontraktFane = "folg" | "okonomi" | "moter" | "kontrakt";
+const FANER: Record<KontraktFane, string> = { folg: "Gjør nå", okonomi: "Penger og prognose", moter: "Byggemøter", kontrakt: "Kontrakten" };
 
 /** Så mange gjøremål vises før «Vis alle» */
 const VIS_FORST = 5;
@@ -257,7 +260,7 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
 function Fristliste({ k, apne, bareSenere }: { k: NsKontrakt; apne: (sakId: string) => void; bareSenere?: boolean }) {
   const { d, idag } = useApp();
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
-  const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag).filter((f) => !bareSenere || f.niva === "ok");
+  const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag, moterFor(d, k.id)).filter((f) => !bareSenere || f.niva === "ok");
   if (bareSenere && !liste.length) return null;
   return (
     <section className="panel">

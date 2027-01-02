@@ -100,6 +100,8 @@ nav.tabs .ikon { display: none; }
 /* Underfaner (prosjekt, ferie) klistrer seg ikke og er litt mindre */
 nav.tabs.undertabs { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .undertabs button { font-size: 15px; padding: 7px 12px; }
+/* Kontrakt har fire faner: på mobil brytes de over to linjer i stedet for at «Kontrakten» gjemmes utenfor skjermen */
+@media (max-width: 600px) { nav.tabs.kontrakt-faner { flex-wrap: wrap; overflow-x: visible; } }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--pending); color: var(--pending-ink);
   font-family: var(--f-mono); font-size: 11px; line-height: 18px; text-align: center; }
 
