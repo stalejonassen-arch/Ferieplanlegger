@@ -17,7 +17,7 @@ import { Vilkar } from "./views/Vilkar";
 import { Oppsett } from "./views/Oppsett";
 import { Lonn } from "./views/Lonn";
 import { Tidsplan } from "./views/Plan";
-import { Ukestatus, Fristoversikt, passerteFrister } from "./views/Fristoversikt";
+import { Ukestatus, Fristoversikt, Portefolje, passerteFrister } from "./views/Fristoversikt";
 import { Leveranseoversikt } from "./views/Materiell";
 import { Bestillingsoversikt } from "./views/Bestilling";
 import { Reklamasjoner } from "./views/Reklamasjon";
@@ -488,7 +488,7 @@ export function App() {
           </div>
         )}
         {aktiv === "lonn" && <Lonn />}
-        {aktiv === "plan" && <>{visFrister && <Fristoversikt />}{visFrister && leder && <Ukestatus />}{planlegger && b("bestilling") && <Bestillingsoversikt />}{b("reklamasjon") && (planlegger || mineReklamasjoner > 0) && <Reklamasjoner />}{b("plan") && <Tidsplan />}{planlegger && b("materiell") && <Leveranseoversikt />}</>}
+        {aktiv === "plan" && <>{visFrister && <Fristoversikt />}{visFrister && leder && <Ukestatus />}{visFrister && leder && <Portefolje />}{planlegger && b("bestilling") && <Bestillingsoversikt />}{b("reklamasjon") && (planlegger || mineReklamasjoner > 0) && <Reklamasjoner />}{b("plan") && <Tidsplan />}{planlegger && b("materiell") && <Leveranseoversikt />}</>}
         {aktiv === "oppsett" && <Oppsett />}
         {aktiv === "personvern" && <Personvern bedrift={d.bedrift} sprak={meg.sprak ?? "nb"} lukk={() => velg("timer")} tilVilkar={() => { velg("vilkar"); window.scrollTo(0, 0); }} />}
         {aktiv === "vilkar" && <Vilkar sprak={meg.sprak ?? "nb"} lukk={() => velg("timer")} tilPersonvern={() => { velg("personvern"); window.scrollTo(0, 0); }} />}

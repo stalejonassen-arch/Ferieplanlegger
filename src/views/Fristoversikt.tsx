@@ -10,6 +10,9 @@ import { firma } from "../lib/profil";
 import { timepris } from "../lib/faktura";
 import { regningFrister } from "../lib/regning";
 import { ukenr, ukeOppsummering, ukestatus, ukestatusEpost } from "../lib/ukestatus";
+import { portefolje, portefoljeCsv } from "../lib/portefolje";
+import { lastNedCsv } from "../lib/lonn";
+import { useSmal } from "../lib/useSmal";
 
 const egne = (d: ReturnType<typeof useApp>["d"], idag: string) => regningFrister({ saker: d.nsSaker ?? [], timer: d.timer, oppgaver: d.regningsoppgaver ?? [] }, idag);
 
@@ -98,6 +101,92 @@ export function Ukestatus() {
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Porteføljen i kroner: alle NS-kontraktene i bedriften med kontraktsverdi, fakturert, gjenstår, i spill og mulig dagmulkt */
+export function Portefolje() {
+  const { d, idag } = useApp();
+  const smal = useSmal();
+  const [alle, setAlle] = useState(false);
+  if (!(d.kontrakter ?? []).length) return null;
+  const pf = portefolje({
+    kontrakter: d.kontrakter ?? [], saker: d.nsSaker ?? [], prosjekter: d.prosjekter, tillegg: d.tillegg, timer: d.timer,
+    ordrer: d.ordrer, egetKundenr: d.egetKundenr, fremdrift: d.kontraktFremdrift, timepris: timepris(d, Number(idag.slice(0, 4))), alle,
+  }, idag);
+  const kr = (n: number | null) => (n == null ? "–" : `kr ${Math.round(n).toLocaleString("nb-NO")}`);
+  const lastNed = () => lastNedCsv(portefoljeCsv(pf, firma(d.bedrift).navn, idag), `portefolje-ns-${idag}.csv`);
+  const dm = (r: (typeof pf.rader)[number]) => r.dagmulkt == null ? "–" : `${kr(r.dagmulkt)}${r.dagmulktKilde === "prognose" ? " *" : ""}`;
+  return (
+    <section className="panel">
+      <div className="cal-head">
+        <h2 style={{ margin: 0 }}>Porteføljen i kroner</h2>
+        <div className="row" style={{ gap: 10, alignItems: "center" }}>
+          <label className="row small" style={{ gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={alle} onChange={(e) => setAlle(e.target.checked)} />
+            <span>Ta med avsluttede</span></label>
+          {pf.rader.length > 0 && <button type="button" className="btn sm" onClick={lastNed}>Last ned (Excel)</button>}
+        </div>
+      </div>
+      {pf.rader.length ? <>
+        <p className="small muted" style={{ margin: 0 }}>
+          {`${kr(pf.sum.gjenstar)} gjenstår å fakturere av ${kr(pf.sum.kontraktsverdi)} · ${kr(pf.sum.iSpill)} i spill`}
+          {pf.sum.dagmulkt > 0 ? ` · ${kr(pf.sum.dagmulkt)} i mulig dagmulkt` : ""}
+        </p>
+        {smal ? (
+          <div className="list">
+            {pf.rader.map((r) => (
+              <div key={r.kontrakt_id} className={`item ${r.viktige ? "avslatt" : r.iSpill ? "venter" : ""}`}>
+                <div style={{ minWidth: 0 }}>
+                  <div className="t">{r.prosjekt}</div>
+                  <div className="s">{`Gjenstår ${kr(r.gjenstar)} av ${kr(r.kontraktsverdi)}`}</div>
+                  <div className="s">{(() => {
+                    // Hver del i egen tekstnode, så den blir oversatt
+                    const deler = [r.iSpill ? `${kr(r.iSpill)} i spill` : "", r.ikkeFakturert ? `${kr(r.ikkeFakturert)} godkjent, ikke fakturert` : "", r.dagmulkt != null ? `Mulig dagmulkt ${dm(r)}` : ""].filter(Boolean);
+                    return deler.length ? deler.map((t, i) => <span key={i}>{i > 0 && " · "}<span>{t}</span></span>) : "Ingenting i spill";
+                  })()}</div>
+                </div>
+                <div className="acts"><button className="btn sm" onClick={() => apneProsjektDel(r.prosjekt_id, "kontrakt")}>Åpne</button></div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="scroll" style={{ border: 0 }}>
+            <table className="tbl" style={{ whiteSpace: "nowrap" }}>
+              <thead><tr><th>Prosjekt</th><th style={{ textAlign: "right" }}>Kontraktsverdi</th><th style={{ textAlign: "right" }}>Fakturert</th><th style={{ textAlign: "right" }}>Gjenstår</th><th style={{ textAlign: "right" }}>I spill</th><th style={{ textAlign: "right" }} title="Godkjent, ikke fakturert">Ikke fakturert</th><th style={{ textAlign: "right" }} title="Mulig dagmulkt">Dagmulkt</th><th /></tr></thead>
+              <tbody>
+                {pf.rader.map((r) => (
+                  <tr key={r.kontrakt_id}>
+                    <td style={{ whiteSpace: "normal", minWidth: 180 }}><b>{r.prosjekt}</b><div className="small muted">{`NS ${r.standard}`}{r.aktiv ? "" : " · avsluttet"}{r.viktige ? ` · ${r.viktige} ${r.viktige === 1 ? "viktig signal" : "viktige signaler"}` : ""}</div></td>
+                    <td style={{ textAlign: "right" }}>{kr(r.kontraktsverdi)}</td>
+                    <td style={{ textAlign: "right" }}>{kr(r.fakturert)}{r.andelFakturert != null && <div className="small muted">{`${Math.round(r.andelFakturert)} %`}</div>}</td>
+                    <td style={{ textAlign: "right" }}>{kr(r.gjenstar)}</td>
+                    <td style={{ textAlign: "right" }}>{r.iSpill ? kr(r.iSpill) : "–"}</td>
+                    <td style={{ textAlign: "right" }}>{r.ikkeFakturert ? kr(r.ikkeFakturert) : "–"}</td>
+                    <td style={{ textAlign: "right", ...(r.dagmulkt ? { color: "var(--danger, #B42318)", fontWeight: 700 } : {}) }}>{dm(r)}</td>
+                    <td><button className="btn sm" onClick={() => apneProsjektDel(r.prosjekt_id, "kontrakt")}>Åpne</button></td>
+                  </tr>
+                ))}
+                <tr>
+                  <td><b>Sum</b></td>
+                  <td style={{ textAlign: "right" }}><b>{kr(pf.sum.kontraktsverdi)}</b></td>
+                  <td style={{ textAlign: "right" }}><b>{kr(pf.sum.fakturert)}</b></td>
+                  <td style={{ textAlign: "right" }}><b>{kr(pf.sum.gjenstar)}</b></td>
+                  <td style={{ textAlign: "right" }}><b>{kr(pf.sum.iSpill)}</b></td>
+                  <td style={{ textAlign: "right" }}><b>{kr(pf.sum.ikkeFakturert)}</b></td>
+                  <td style={{ textAlign: "right" }}><b>{pf.sum.dagmulkt ? kr(pf.sum.dagmulkt) : "–"}</b></td>
+                  <td />
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="small muted" style={{ margin: 0 }}>
+          {"Beløp eks. mva. «I spill» er tillegg som venter på godkjenning og krav på åpne saker. Dagmulkt regnes med mva. bare hvis forsinkelsen er vår; * betyr at den kommer fra prognosen."}
+          {pf.utenSum ? ` ${pf.utenSum} ${pf.utenSum === 1 ? "kontrakt mangler" : "kontrakter mangler"} kontraktssum og er ikke med i summen.` : ""}
+        </p>
+      </> : <div className="empty">{alle ? "Ingen NS-kontrakter." : "Ingen pågående NS-kontrakter."}</div>}
     </section>
   );
 }
