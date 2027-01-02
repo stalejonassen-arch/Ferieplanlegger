@@ -52,6 +52,7 @@ Tore vil ha et system som følger med av seg selv: daglig controllerfunksjon og 
 - [x] 28. Endringsregisteret til Excel: «Last ned (Excel)» med saker, tillegg, hvem som godkjente og summer, til byggemøter og byggherren.
 
 Ståle 2. jan. 2027: arbeidet skal gå hele tiden. Kjøringen går tre ganger om dagen. Når alle stegene er krysset av, legger kjøringen selv til nye små og konkrete steg her (innenfor reglene over) og fortsetter. Valg som er Ståles går fortsatt under «Spørsmål til Ståle».
+- [x] 29. Kontrakt som egen side (uten prosjektkort og modulknapper), med «Gjør dette nå» øverst på vanlig norsk. «Følg opp» heter «Gjør nå», «Økonomi» heter «Penger og prognose».
 
 Til advokaten, i tillegg til malene: 15 %-signalet, om avviste krav skal stå i sluttsummen, og når søksmålsfristen skal regnes fra ved delovertakelse.
 
@@ -84,6 +85,8 @@ Ståle svarte «ja til alt» 2. des. 2026: varselmalen er godkjent, egne maler f
 - 2027-01-01 (kveld): Steg 20. Kontrakt er flyttet til `kontrakt-plattform`, sammen med raskere oppstart og mobilendringene fra desember. Nytt i begge versjoner: «Fakturert til nå» kan føres for hånd når salgsordrene ikke kommer fra Visma (uten det ble «til gode» i sluttoppstillingen for høyt), og ansvarlig, avvik og dagbok må høre til samme bedrift. Rettet i salgsversjonen: bare bedrift 1 kunne opprette prosjekter og kunder i appen (0086).
 - 2027-01-02: Steg 28. «Last ned (Excel)» på endringsregisteret (`endringsregisterCsv` i `ns.ts`): én linje per sak (type, status, krevd, dager), tilleggene under (pris, status, hvem som godkjente, dato og hvor godkjenningen står), tillegg uten sak og summene til slutt. Test i `test/endringsregister.test.ts`. Laget på `kontrakt-pilot` og tatt inn i `kontrakt-plattform`. Videre arbeid skjer på `kontrakt-plattform`, og den planlagte kjøringen går dit tre ganger om dagen.
 - 2027-01-02: Steg 27. `mot(tekst, standard)` i `ns.ts` bytter «byggherren/byggherrens/Byggherre» til hovedentreprenøren på NS 8415–8417, brukt i Meld hendelse, kontraktskortet, sakslisten, saksiden (varsler, historikk, svar), endringsregisteret og Excel-fila, tillegg-fanen, «Kan gi krav?», økonomisignalene (også i ukestatus-e-posten), sluttoppgjøret og sluttoppstillingen som PDF, og saksdokumentasjonen. Oversettelsen trenger ikke nye ord: finnes ikke hovedentreprenør-teksten i ordlista, slås byggherre-utgaven opp og ordet byttes (engelsk «main contractor», polsk «główny wykonawca» med bøyning, litauisk «generalinis rangovas»). Tester i `test/motpart.test.ts`. Igjen: feilmeldingene fra databasen (`tillegg_vakt`) og demoen sier fortsatt «byggherren».
+
+- 2027-01-02: Steg 29 ferdig etter tilbakemelding fra Ståle om at det var vanskelig å se hva som var nytt. `src/lib/gjorNaa.ts` samler frister som haster, «Kan gi krav?» og viktige signaler i én liste: det som kan gi tapt krav først. Fristmotoren er uendret, men hver frist har nå `slag`. Datoer inne i setninger oversettes. Tester i `test/gjorNaa.test.ts`, skjermbilder `pc-16-gjor-naa.jpg` og `mobil-10-gjor-naa.jpg`.
 
 ## Før salgsversjonen kan tas i bruk med Kontrakt
 

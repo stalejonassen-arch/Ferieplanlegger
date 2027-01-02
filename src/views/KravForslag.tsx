@@ -36,7 +36,7 @@ export function KravForslagDel({ k, apne }: { k: NsKontrakt; apne: (sakId: strin
   const avvis = (f: KravForslag) => kjor(() => api.avvisKravForslag({ kontrakt_id: k.id, kilde: f.kilde, kilde_id: f.kilde_id }), "Forslaget er fjernet");
 
   return (
-    <section className="panel">
+    <section className="panel" id="kan-gi-krav">
       <h2 style={{ margin: 0 }}>Kan gi krav?</h2>
       <p className="small muted" style={{ margin: 0 }}>
         {mot(`Appen har lest dagbok, avvik og timeføringer de siste ${SE_TILBAKE} dagene og funnet noe som kan gi krav på tid eller penger, men som ikke er meldt som sak. Vurder hver av dem – fristen for å varsle byggherren går fra den dagen det skjedde.`, k.standard)}

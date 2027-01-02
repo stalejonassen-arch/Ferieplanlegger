@@ -73,7 +73,9 @@ export type Varsel = { sak_id: string; retning: "ut" | "inn"; type: "varsel" | "
 export type KFrist = { id: string; type: string; tittel: string; dato: string; dagmulkt: boolean; ferdig: boolean };
 
 export type Niva = "over" | "idag" | "snart" | "ok";
-export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; preklusiv: boolean; hvem: "prosjektleder" | "daglig_leder" };
+export type Frist = { hva: string; dato: string; niva: Niva; sak_id?: string; preklusiv: boolean; hvem: "prosjektleder" | "daglig_leder"; slag: FristSlag };
+/** Hva fristen gjelder, så skjermen kan si det på vanlig norsk (gjorNaa.ts) */
+export type FristSlag = "varsle" | "krav" | "svar" | "purring" | "soksmaal" | "kontrakt" | "sluttoppstilling";
 
 const dag = (iso: string) => iso.slice(0, 10);
 export function leggTil(iso: string, dager: number): string {
@@ -125,13 +127,13 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
     if (s.status === "lukket" || s.status === "avklart") continue;
     // Uenige om kravet etter overtakelse: søksmålsfristen på åtte måneder (NS 8405 og NS 8407, ikke NS 8406). Også avviste krav.
     if (k.overtakelse && STANDARDER[k.standard].speiler !== "8406" && (s.status === "avvist" || s.status === "bestridt" || s.status === "krav")) {
-      legg({ hva: `Søksmålsfrist for krav som ikke er avklart (sak ${s.nr})`, dato: leggTilMnd(k.overtakelse, 8), sak_id: s.id, preklusiv: true });
+      legg({ slag: "soksmaal", hva: `Søksmålsfrist for krav som ikke er avklart (sak ${s.nr})`, dato: leggTilMnd(k.overtakelse, 8), sak_id: s.id, preklusiv: true });
     }
     if (s.status === "avvist") continue;
     const v = varsler.filter((x) => x.sak_id === s.id && x.sendt);
     const sendtVarsel = v.some((x) => x.retning === "ut" && (x.type === "varsel" || x.type === "krav"));
     if (!sendtVarsel && s.type !== "endring") {
-      legg({ hva: `Varsle ${mp}: ${s.tittel} (sak ${s.nr})`, dato: leggTil(s.oppdaget, k.varsel_dager), sak_id: s.id, preklusiv: preklusiv(k.standard, s.type) });
+      legg({ slag: "varsle", hva: `Varsle ${mp}: ${s.tittel} (sak ${s.nr})`, dato: leggTil(s.oppdaget, k.varsel_dager), sak_id: s.id, preklusiv: preklusiv(k.standard, s.type) });
     }
     // Venter vi på svar fra byggherren? Følg opp etter en uke.
     const sisteUt = v.filter((x) => x.retning === "ut").map((x) => x.sendt!).sort().pop();
@@ -140,24 +142,24 @@ export function frister(k: Kontrakt, saker: Sak[], varsler: Varsel[], kfrister: 
     const sendtKrav = v.some((x) => x.retning === "ut" && x.type === "krav");
     if (!sendtKrav && (s.status === "ny" || s.status === "varslet") && (sendtVarsel || s.type === "endring")) {
       const fra = s.type === "endring" && !sendtVarsel ? s.oppdaget : v.filter((x) => x.retning === "ut" && x.type === "varsel").map((x) => x.sendt!).sort()[0]!;
-      legg({ hva: `Send spesifisert krav (sak ${s.nr})`, dato: leggTil(fra, KRAV_DAGER), sak_id: s.id, preklusiv: false });
+      legg({ slag: "krav", hva: `Send spesifisert krav (sak ${s.nr})`, dato: leggTil(fra, KRAV_DAGER), sak_id: s.id, preklusiv: false });
     }
     // Svaret er kommet, men vi har ikke gjort noe med det: saken skal avklares, bestrides eller følges opp med nytt brev
     const sisteSvar = sisteUt ? v.flatMap((x) => [x.retning === "inn" && (x.type === "svar" || x.type === "innsigelse") ? x.sendt! : null, x.retning === "ut" ? x.svar_tid : null])
       .filter((x): x is string => !!x && x > sisteUt).sort().pop() : undefined;
     if (sisteSvar && (s.status === "varslet" || s.status === "krav")) {
-      legg({ hva: `Ta stilling til svaret fra ${mp} (sak ${s.nr})`, dato: leggTil(sisteSvar, SVAR_DAGER), sak_id: s.id, preklusiv: false });
+      legg({ slag: "svar", hva: `Ta stilling til svaret fra ${mp} (sak ${s.nr})`, dato: leggTil(sisteSvar, SVAR_DAGER), sak_id: s.id, preklusiv: false });
     }
     if (sisteUt && !fattSvar) {
-      legg({ hva: `Følg opp svar fra ${mp} (sak ${s.nr})`, dato: leggTil(sisteUt, 7), sak_id: s.id, preklusiv: false });
+      legg({ slag: "purring", hva: `Følg opp svar fra ${mp} (sak ${s.nr})`, dato: leggTil(sisteUt, 7), sak_id: s.id, preklusiv: false });
     }
   }
   for (const f of kfrister) {
     if (f.ferdig) continue;
-    legg({ hva: f.tittel + (f.dagmulkt ? " (dagmulkt)" : ""), dato: f.dato, preklusiv: false });
+    legg({ slag: "kontrakt", hva: f.tittel + (f.dagmulkt ? " (dagmulkt)" : ""), dato: f.dato, preklusiv: false });
   }
   if (k.overtakelse) {
-    if (!k.sluttoppstilling_sendt) legg({ hva: "Send sluttoppstilling med alle krav og forbehold", dato: leggTilMnd(k.overtakelse, 2), preklusiv: true });
+    if (!k.sluttoppstilling_sendt) legg({ slag: "sluttoppstilling", hva: "Send sluttoppstilling med alle krav og forbehold", dato: leggTilMnd(k.overtakelse, 2), preklusiv: true });
   }
   const rang: Record<Niva, number> = { over: 0, idag: 1, snart: 2, ok: 3 };
   return ut.sort((a, b) => rang[a.niva] - rang[b.niva] || a.dato.localeCompare(b.dato));

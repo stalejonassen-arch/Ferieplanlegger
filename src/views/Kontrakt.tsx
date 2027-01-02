@@ -1,4 +1,4 @@
-// ByggLogg Kontrakt: fanen «Kontrakt» på prosjektet.
+// ByggLogg Kontrakt: siden «Kontrakt» på prosjektet. Øverst: «Gjør dette nå» (gjorNaa.ts).
 // Kontraktskortet (standard, byggherrens representant, frister i kontrakten), fristlisten fra fristmotoren
 // og sakene på prosjektet. Appen holder orden på frister og varsler – den avgjør ingen juridiske spørsmål.
 import { useEffect, useState } from "react";
@@ -19,9 +19,10 @@ import { MeldHendelse } from "./MeldHendelse";
 import { Bilder } from "./Bilder";
 import { SakSide } from "./NsSak";
 import { Endringsregister } from "./Endringsregister";
-import { KontraktOkonomiDel } from "./KontraktOkonomi";
+import { KontraktOkonomiDel, okonomiFor } from "./KontraktOkonomi";
 import { KravForslagDel } from "./KravForslag";
 import { kravForslag } from "../lib/kravForslag";
+import { gjorNaa, naarTekst, type Gjoremal } from "../lib/gjorNaa";
 import { SluttoppgjorDel } from "./Sluttoppgjor";
 
 const kr = (n: number) => `kr ${n.toLocaleString("nb-NO")}`;
@@ -34,7 +35,7 @@ export function presserendeFrister(d: ReturnType<typeof useApp>["d"], prosjektId
   return frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag).filter((f) => f.niva !== "ok").length;
 }
 
-export function KontraktDel({ p }: { p: Prosjekt }) {
+export function KontraktDel({ p, tilbake }: { p: Prosjekt; tilbake: () => void }) {
   const { d, idag } = useApp();
   const planlegger = usePlanlegger();
   const [fane, setFane] = useState<KontraktFane>("folg");
@@ -42,38 +43,58 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
   const [endre, setEndre] = useState(false);
   const [sakId, setSakId] = useState<string | null>(null);
   useEffect(() => { setEndre(false); setSakId(null); setFane("folg"); }, [p.id]);
+  useEffect(() => { if (sakId) window.scrollTo(0, 0); }, [sakId]);
   const sak = k && sakId ? (d.nsSaker ?? []).find((s) => s.id === sakId && s.kontrakt_id === k.id) : undefined;
 
+  const hode = (
+    <>
+      <div><button type="button" className="btn sm" onClick={tilbake}>‹ Tilbake til prosjektet</button></div>
+      <section className="panel prosjekthode">
+        <h2 style={{ margin: 0 }}>{p.visma_nr ? `${p.visma_nr} · ` : ""}{p.navn}</h2>
+        <div className="small muted">{k ? STANDARDER[k.standard].navn : "NS-kontrakt"}</div>
+      </section>
+    </>
+  );
   if (!k || endre) {
-    if (!planlegger) return <section className="panel"><p className="muted" style={{ margin: 0 }}>Prosjektet har ingen NS-kontrakt registrert. Leder eller prosjektleder legger den inn.</p></section>;
-    return <KontraktSkjemaDel p={p} k={k} lukk={() => setEndre(false)} />;
+    if (!planlegger) return <>{hode}<section className="panel"><p className="muted" style={{ margin: 0 }}>Prosjektet har ingen NS-kontrakt registrert. Leder eller prosjektleder legger den inn.</p></section></>;
+    return <>{hode}<KontraktSkjemaDel p={p} k={k} lukk={() => setEndre(false)} /></>;
   }
-  if (sak) return <SakSide k={k} s={sak} tilbake={() => setSakId(null)} />;
+  if (sak) return <SakSide k={k} s={sak} tilbake={() => { setSakId(null); window.scrollTo(0, 0); }} />;
   // Snekkeren: det han skal bruke først (melde og se saker), kontrakten nederst
   if (!planlegger) return (
     <>
+      {hode}
       <MeldHendelse prosjektId={p.id} />
       <Fristliste k={k} apne={setSakId} />
       <Saker k={k} apne={setSakId} />
       <Kontraktskort k={k} endre={() => setEndre(true)} />
     </>
   );
-  const antall: Record<KontraktFane, number> = {
-    folg: presserendeFrister(d, p.id, idag) + kravForslag(k, { dagbok: d.dagbok, avvik: d.avvik, timer: d.timer, saker: d.nsSaker ?? [], avvist: d.nsForslagAvvist ?? [] }, idag).length,
-    okonomi: 0, kontrakt: 0,
+  const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
+  const liste = gjorNaa({
+    standard: k.standard, saker,
+    frister: frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag),
+    forslag: kravForslag(k, { dagbok: d.dagbok, avvik: d.avvik, timer: d.timer, saker: d.nsSaker ?? [], avvist: d.nsForslagAvvist ?? [] }, idag),
+    signaler: okonomiFor(d, k, p, idag).signaler,
+  }, idag);
+  const gaTil = (m: Gjoremal["mal"]) => {
+    if ("sak" in m) setSakId(m.sak);
+    else if (m.fane === "forslag") document.getElementById("kan-gi-krav")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else { setFane(m.fane); window.scrollTo(0, 0); }
   };
   return (
     <>
+      {hode}
       <nav className="tabs undertabs" role="tablist" aria-label="Kontrakt">
         {(Object.keys(FANER) as KontraktFane[]).map((f) => (
-          <button key={f} type="button" role="tab" aria-selected={fane === f} onClick={() => setFane(f)}>{FANER[f]}{antall[f] > 0 && <span className="badge">{antall[f]}</span>}</button>
+          <button key={f} type="button" role="tab" aria-selected={fane === f} onClick={() => setFane(f)}>{FANER[f]}{f === "folg" && liste.length > 0 && <span className="badge">{liste.length}</span>}</button>
         ))}
       </nav>
       {fane === "folg" && <>
-        <Fristliste k={k} apne={setSakId} />
+        <GjorNaa liste={liste} gaTil={gaTil} prosjektId={p.id} />
         <KravForslagDel k={k} apne={setSakId} />
         <Saker k={k} apne={setSakId} />
-        <MeldHendelse prosjektId={p.id} />
+        <Fristliste k={k} apne={setSakId} bareSenere />
       </>}
       {fane === "okonomi" && <>
         <KontraktOkonomiDel k={k} p={p} apne={setSakId} />
@@ -89,7 +110,40 @@ export function KontraktDel({ p }: { p: Prosjekt }) {
 }
 
 type KontraktFane = "folg" | "okonomi" | "kontrakt";
-const FANER: Record<KontraktFane, string> = { folg: "Følg opp", okonomi: "Økonomi", kontrakt: "Kontrakten" };
+const FANER: Record<KontraktFane, string> = { folg: "Gjør nå", okonomi: "Penger og prognose", kontrakt: "Kontrakten" };
+
+/** Så mange gjøremål vises før «Vis alle» */
+const VIS_FORST = 5;
+
+/** Det som haster, på vanlig norsk, med én knapp per linje */
+function GjorNaa({ liste, gaTil, prosjektId }: { liste: Gjoremal[]; gaTil: (m: Gjoremal["mal"]) => void; prosjektId: string }) {
+  const { idag } = useApp();
+  const [alle, setAlle] = useState(false);
+  const vis = alle ? liste : liste.slice(0, VIS_FORST);
+  return (
+    <section className="panel">
+      <div className="cal-head">
+        <h2 style={{ margin: 0 }}>Gjør dette nå</h2>
+        <MeldHendelse liten prosjektId={prosjektId} />
+      </div>
+      {vis.length ? (
+        <div className="list">
+          {vis.map((g, i) => (
+            <div key={g.id} className={`item ${g.niva === "snart" ? "venter" : "avslatt"}`}>
+              <div style={{ minWidth: 0 }}>
+                <div className="t">{g.tittel}</div>
+                <div className="s">{g.hvorfor}</div>
+                {g.dato && <div style={{ marginTop: 4 }}><span className={`chip ${NIVA_CHIP[g.niva]}`}>{naarTekst(g.dato, idag)}</span></div>}
+              </div>
+              <div className="acts"><button type="button" className={`btn sm${i === 0 ? " primary" : ""}`} onClick={() => gaTil(g.mal)}>{g.knapp}</button></div>
+            </div>
+          ))}
+        </div>
+      ) : <div className="empty">Ingenting haster på denne kontrakten.</div>}
+      {liste.length > VIS_FORST && <div><button type="button" className="linkbtn small" onClick={() => setAlle(!alle)}>{alle ? "Vis færre" : `Vis alle (${liste.length})`}</button></div>}
+    </section>
+  );
+}
 
 // ------------------------------------------------------------ Kontraktskortet
 
@@ -199,13 +253,15 @@ function KontraktSkjemaDel({ p, k, lukk }: { p: Prosjekt; k?: NsKontrakt; lukk: 
 
 // ------------------------------------------------------------ Fristene fra fristmotoren
 
-function Fristliste({ k, apne }: { k: NsKontrakt; apne: (sakId: string) => void }) {
+/** bareSenere: fristene som ikke haster ennå – resten står under «Gjør dette nå» */
+function Fristliste({ k, apne, bareSenere }: { k: NsKontrakt; apne: (sakId: string) => void; bareSenere?: boolean }) {
   const { d, idag } = useApp();
   const saker = (d.nsSaker ?? []).filter((s) => s.kontrakt_id === k.id);
-  const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag);
+  const liste = frister(k, saker, d.nsVarsler ?? [], (d.kontraktFrister ?? []).filter((f) => f.kontrakt_id === k.id), idag).filter((f) => !bareSenere || f.niva === "ok");
+  if (bareSenere && !liste.length) return null;
   return (
     <section className="panel">
-      <h2 style={{ margin: 0 }}>Frister</h2>
+      <h2 style={{ margin: 0 }}>{bareSenere ? "Frister senere" : "Frister"}</h2>
       {liste.length ? (
         <div className="list">
           {liste.map((f, i) => (

@@ -82,6 +82,11 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
   });
 
 
+  // Kontrakt er en egen side: uten prosjektkort og modulknapper, så det som haster står øverst
+  const kontraktside = del === "kontrakt";
+  useEffect(() => { if (kontraktside) window.scrollTo(0, 0); }, [kontraktside, p.id]);
+  if (kontraktside) return <KontraktDel p={p} tilbake={() => { setDel("oversikt"); window.scrollTo(0, 0); }} />;
+
   return (
     <>
       <div><button className="btn sm" onClick={tilbake}>‹ Alle prosjekter</button></div>
@@ -100,8 +105,8 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
         <Adresse p={p} adr={adr} />
         {leder && <SlaaSammen p={p} tilbake={tilbake} />}
       </section>
-      {/* NS-prosjekt: «Meld hendelse» over modulknappene, så snekkeren slipper å rulle (Kontrakt-fanen har sin egen) */}
-      {del !== "kontrakt" && <MeldHendelse prosjektId={p.id} />}
+      {/* NS-prosjekt: «Meld hendelse» over modulknappene, så snekkeren slipper å rulle (Kontrakt-siden har sin egen) */}
+      <MeldHendelse prosjektId={p.id} />
       <nav className="seksjoner" aria-label="Deler av prosjektet">
         {deler.map(([x, t, n]) => (
           <button key={x} aria-pressed={del === x} onClick={() => setDel(x)}>
@@ -111,7 +116,6 @@ export function ProsjektSide({ p, tilbake }: { p: Prosjekt; tilbake: () => void 
         ))}
       </nav>
       {del === "oversikt" && <Oversikt p={p} />}
-      {del === "kontrakt" && <KontraktDel p={p} />}
       {del === "befaring" && <Befaringer p={p} />}
       {del === "plan" && <ProsjektPlan p={p} />}
       {del === "materiell" && <>{bruker(d, "bestilling") && <BestillDel p={p} />}{bruker(d, "materiell") && <Materialliste p={p} />}</>}

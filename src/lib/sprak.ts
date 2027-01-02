@@ -70,9 +70,15 @@ export function hovedentreprenorI(s: string, sp: Exclude<Sprak, "nb">): string {
 function slaaOpp(bok: Ordbok, s: string, bare?: (rx: RegExp) => boolean): string | null {
   const direkte = bok.tekst[s];
   if (direkte) return direkte;
-  for (const [rx, ut] of maler()) if ((!bare || bare(rx)) && rx.test(s)) return s.replace(rx, ut).replace(/\$\d/g, "");
+  for (const [rx, ut] of maler()) if ((!bare || bare(rx)) && rx.test(s)) {
+    // Datoer som settes inn i en mal («Innen mandag 4. jan.») må også oversettes.
+    const kilde = s.includes("«") ? s : s.replace(DATO, datoOrd); // «…» er skrevet av brukeren
+    return (rx.test(kilde) ? kilde : s).replace(rx, ut).replace(/\$\d/g, "");
+  }
   return null;
 }
+const DATO = /(?:\b(?:man|tirs|ons|tors|fre|lør|søn)dag )?\b\d{1,2}\. (?:jan|feb|mar|apr|mai|jun|jul|aug|sep|okt|nov|des)\./g;
+const datoOrd = (s: string) => { const k = KORT[aktivt as Exclude<Sprak, "nb">]; return s.replace(MND, (m) => k[m.toLowerCase().replace(/\.$/, "")] ?? m); };
 
 /** Oversetter én tekst til det valgte språket, eller gir den tilbake uendret */
 export function oversett(tekst: string): string {

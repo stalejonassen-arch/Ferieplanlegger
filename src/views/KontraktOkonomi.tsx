@@ -10,13 +10,16 @@ import type { NsKontrakt } from "../lib/ns";
 const kr = (n: number) => `kr ${Math.round(n).toLocaleString("nb-NO")}`;
 const pst = (n: number) => `${Math.round(n)} %`;
 
+/** Økonomien på kontrakten med alt appen vet (brukes også av «Gjør dette nå») */
+export const okonomiFor = (d: ReturnType<typeof useApp>["d"], k: NsKontrakt, p: Prosjekt, idag: string) => kontraktOkonomi(k, {
+  prosjekt: p, saker: d.nsSaker ?? [], tillegg: d.tillegg, timer: d.timer,
+  ordrer: d.ordrer, egetKundenr: d.egetKundenr, kalkyle: kalkyle(p),
+  fremdrift: d.kontraktFremdrift, timepris: timepris(d, Number(idag.slice(0, 4))),
+}, idag);
+
 export function KontraktOkonomiDel({ k, p, apne }: { k: NsKontrakt; p: Prosjekt; apne: (sakId: string) => void }) {
   const { d, idag } = useApp();
-  const o = kontraktOkonomi(k, {
-    prosjekt: p, saker: d.nsSaker ?? [], tillegg: d.tillegg, timer: d.timer,
-    ordrer: d.ordrer, egetKundenr: d.egetKundenr, kalkyle: kalkyle(p),
-    fremdrift: d.kontraktFremdrift, timepris: timepris(d, Number(idag.slice(0, 4))),
-  }, idag);
+  const o = okonomiFor(d, k, p, idag);
   const fakt = o.andelFakturert != null ? Math.min(100, o.andelFakturert) : null;
   const brukt = o.timer.andel != null ? Math.min(100, o.timer.andel) : null;
 
